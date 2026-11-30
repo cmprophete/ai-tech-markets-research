@@ -40,6 +40,9 @@
     places:  () => (typeof LEGISLATION_TERRITORIES !== 'undefined' && LEGISLATION_TERRITORIES) ? LEGISLATION_TERRITORIES : {},
     // Active = introduced and not failed. A bill with no known stage cannot be judged, so it is not listed as active.
     bills:   raw => legGet.all(raw).filter(b => { const st = legGet.stages()[b.stage]; return !!(st && st.active); }),
+    // The bills the tab lists with NOTHING chosen: active, and not behind the checkbox for the bills that only lightly mention AI, whatever the search, the filters, the checkbox and the section are now. It is what All holds with every
+    // jurisdiction and no filter, so a policy card's counts (65-policy-gov.js) are the ones the tab shows when its link opens it on a topic (#all/topic/<id>).
+    listed:  () => (typeof LEGISLATION_DATA !== 'undefined' && Array.isArray(LEGISLATION_DATA) ? LEGISLATION_DATA : []).filter(b => b && !b.passing && !!((legGet.stages()[b.stage] || {}).active)),
   };
   // bills: where the bills file stands (idle until a section first opens, then loading, then ready or failed); page: the bills table's page.
   // passing: whether the checkbox for the bills that only lightly mention AI is on. q: what is typed in the search box; status: the stage picked in the
@@ -124,14 +127,14 @@
     legTopicMemo = { src, rules, topics: new WeakMap(), hay: new WeakMap() };
     return legTopicMemo;
   }
-  /* How many different words of a topic are in a text (counting stops at two): the global regexp has one group per word. */
-  function legDistinctHits(rx, text) {
-    const seen = new Set();
+  /* How many different words of a topic are in a text (counting stops at two, or at `cap` when one is given: a policy card's topics are ordered by how many, 65-policy-gov.js): the global regexp has one group per word. */
+  function legDistinctHits(rx, text, cap) {
+    const seen = new Set(), stop = cap || 2;
     let m;
     rx.lastIndex = 0;
     while ((m = rx.exec(text)) !== null) {
       for (let i = 1; i < m.length; i++) if (m[i] !== undefined) { seen.add(i); break; }
-      if (seen.size >= 2) return 2;
+      if (seen.size >= stop) return stop;
       if (m[0] === '') rx.lastIndex++;
     }
     return seen.size;
@@ -817,7 +820,36 @@
   function legFiltersChanged(refreshMasthead) {
     legView.page = 1;
     legRenderAll(!!refreshMasthead);
+    if (activeView === 'all') setHash(currentRoute());   // All's address names a single topic (#all/topic/<id>, see govAllRoute), so it follows the chips
   }
+
+  /* ── One topic on All: a policy card's "See them" link, and #all/topic/<id> ─────────────────────────────────────
+     The card's Government action section (65-policy-gov.js) counts the bills, enforcement actions and key cases on a topic and links here: the All section, every jurisdiction, that one topic chip pressed
+     and nothing else chosen (no search, no status, not the checkbox for the bills that only lightly mention AI), so the title and the lists show the numbers the card quoted. govSetTopic puts the state in order
+     (the router calls it, and then opens the section itself); govOpenTopic also opens All, for the card's link. An id that is no topic of the page, a stale or mistyped link, leaves All with no topic chosen,
+     and the address is then rewritten to #all (the router does it, as for a place that is none). The address follows the chips afterwards (legFiltersChanged): it names a topic only while exactly one is
+     chosen, and is #all otherwise, so a copied link always opens what is on the screen. Returns whether the topic was found. */
+  function govSetTopic(id) {
+    const known = legTopicRules().rules.some(r => r.id === id);
+    clearTimeout(legSearchTimer);
+    legView.q = ''; legView.status = ''; legView.passing = false; legView.page = 1;
+    legView.topics.clear();
+    if (known) legView.topics.add(id);
+    const box = document.getElementById('legSearch');
+    if (box) box.value = '';
+    if (legView.pinned) legSetPinned(null);
+    return known;
+  }
+  function govOpenTopic(id) {
+    const known = govSetTopic(id);
+    setView('all');
+    const live = document.getElementById('legAnnounce');
+    if (live) live.textContent = known ? `Showing everything on ${legTopicLabel(id)}: the bills, the key cases and the enforcement actions.` : 'Showing everything.';
+    return known;
+  }
+  // A plain #all names no topic, so an address that says #all (typed, pasted, or from a link) leaves none chosen: the router calls this before it opens the section. The nav and the switch do not, and keep what the reader chose.
+  function govClearTopics() { if (legView.topics.size) { legView.topics.clear(); legView.page = 1; } }
+  const govAllRoute = () => { const t = [...legView.topics]; return (t.length === 1 && t[0] !== LEG_NO_TOPIC) ? 'all/topic/' + t[0] : 'all'; };
 
   function legRenderAll(refreshMasthead) {
     legFilterBar();
@@ -831,14 +863,22 @@
   }
 
   /* The bills are a file of their own (data/legislation-bills.js, generated by tools/legislation.py), fetched the first time one of the four sections opens (the card in all of them counts from it, and the map on
-     Legislation and All is shaded from it) so the other tabs never wait for it (loadPayload, 05-lazy.js). It adds its rows to LEGISLATION_DATA and sets LEGISLATION_FEEDS; the view then redraws.
-     setView() in 70-render.js calls this, so it also runs for a #legislation, #enforcement or #cases address at page load. */
+     Legislation and All is shaded from it), or the first time a policy card that needs them is opened (legWhenBills, below), so the other tabs never wait for it (loadPayload, 05-lazy.js). It adds its rows to
+     LEGISLATION_DATA and sets LEGISLATION_FEEDS; the view then redraws. setView() in 70-render.js calls this, so it also runs for a #legislation, #enforcement or #cases address at page load. */
+  const legBillWaiters = [];   // the callbacks legWhenBills is holding until the file arrives
   function legLoadBills() {
     const area = document.getElementById('legislationArea');
     if (!area || legView.bills !== 'idle' || typeof loadPayload !== 'function') return;
-    const set = state => { legView.bills = state; area.setAttribute('data-bills', state); legRenderAll(true); };
+    const set = state => { legView.bills = state; area.setAttribute('data-bills', state); legRenderAll(true); if (state !== 'loading') legBillWaiters.splice(0).forEach(fn => fn(state)); };
     set('loading');
     loadPayload('data/legislation-bills.js').then(() => set('ready'), () => set('failed'));
+  }
+  /* A policy card that needs the bills (65-policy-gov.js: its topic counts, a bill it names) asks for them here, so it never loads the file a second way: fn(state) is called once the file is in ('ready') or has
+     failed ('failed'), at once if that is already so, and the file is asked for if nothing has yet (the Government action tab opening later finds it loaded). */
+  function legWhenBills(fn) {
+    if (legView.bills === 'ready' || legView.bills === 'failed') { fn(legView.bills); return; }
+    legBillWaiters.push(fn);
+    legLoadBills();
   }
 
   /* The section changed (setView in 70-render.js calls this for Legislation, Enforcement, Cases and All): the Federal entry of the Show menu names the body the section is about, and the map, the card and the bars are
