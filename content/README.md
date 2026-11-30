@@ -182,7 +182,7 @@ python3 tools/actions.py selftest                                    # the rules
 enforcement actions (above). Everything else is outside the Sheet:
 the policy cards (`POLICY_DATA`) and the category list in `data/tracker-data.js`, the Fact Bank
 (`data/fact-bank-data.js`), the paper summaries (`data/paper-summaries.js`) and the legislation data are
-edited by hand or written by a tool of their own (the table in the [root README](../README.md) says which).
+edited by hand or written by a tool of their own (the table in the [root README](../README.md) says which). The Government action section of each policy card's dialog is not curated here either: the page works it out from the card's own words and the lists, so there is nothing to fill in (see [`docs/adr/0011-policy-cards-point-at-government-action.md`](../docs/adr/0011-policy-cards-point-at-government-action.md)).
 The summaries are kept out of the Sheet on purpose: the sync rebuilds `RESEARCH_DATA` from the Sheet, so
 anything kept only in the repo's copy of a paper would be wiped at the next sync
 ([`docs/paper-summaries.md`](../docs/paper-summaries.md)).
