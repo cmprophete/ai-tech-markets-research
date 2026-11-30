@@ -4173,15 +4173,20 @@ const syncedTextTests = async () => {
     ok('the pager walks every paper once, fifty to a page, the last page holding the rest',
        sizes.length === Math.ceil(total / 50) && sizes.slice(0, -1).every(n => n === 50) && ids.length === total && new Set(ids).size === total);
     ok('the last page says where it is, and Next is disabled', new RegExp('Showing \\d+ to ' + total + '\\.$').test(line()) && nextBtn().disabled && current() === String(sizes.length));
-    pager.querySelector('.pager-nums button[data-page="3"]').click();
-    ok('a page number jumps straight to that page, and the list takes focus', current() === '3' && pd.activeElement === grid && /Showing 101 to 150\./.test(line()));
+    // Page 3 where there is one. What it shows follows from the total, which the Sheet changes: "101 to 150" holds only while 150 or more papers are published.
+    const jump = Math.min(3, sizes.length);
+    pager.querySelector(`.pager-nums button[data-page="${jump}"]`).click();
+    ok('a page number jumps straight to that page, and the list takes focus',
+       current() === String(jump) && pd.activeElement === grid && new RegExp(`Showing ${(jump - 1) * 50 + 1} to ${Math.min(jump * 50, total)}\\.`).test(line()), line());
     const m = pd.getElementById('ppMethod'); m.value = 'peer-reviewed'; fire(m, 'change');
     ok('a filter starts again at page 1, and a short result has no pager', rows().length > 0 && rows().length < 50 && pager.hidden && !/Showing/.test(line()));
     pd.getElementById('ppReset').click();
     ok('resetting it brings page 1 and the pager back', current() === '1' && rows().length === 50 && !pager.hidden);
     // a #entry link (a fact's View Summary) narrows the list to the paper, as a source's facts link narrows the Fact Bank
     const research = pw.eval('RESEARCH_DATA');
-    const target = research.slice().sort((a, b) => new Date(b.date) - new Date(a.date))[170];
+    // The oldest paper: it is past the first page however many papers the Sheet publishes, so the link has to narrow the list to reach it
+    // (this used to be the 171st newest, which stopped existing when the Sheet came down to 167 published papers)
+    const target = research.slice().sort((a, b) => new Date(b.date) - new Date(a.date)).pop();
     const linked = load('index.html', '#entry/' + target.id);
     await wait(250);
     const lrow = linked.d.querySelector(`.src-row[data-entry-id="${target.id}"]`);
@@ -4195,14 +4200,28 @@ const syncedTextTests = async () => {
     const own = pg.errors.filter(e => !/data validation/.test(e));
     ok('no console errors from paging', own.length === 0, own[0]);
   }
-  /* ── paper summaries (the pilot) ──────────────────────────────────────────
+  /* ── paper summaries ──────────────────────────────────────────────────────
      A paper with a summary shows a lede, a body paragraph, an optional "Take note" and where the text
      came from, in place of its key finding and bullets; every other paper is unchanged. An open row
      shows the paper's facts in one line, then its text across the whole row, then its four citation
      buttons. Search covers whichever text the row shows. The list holds one page, and its rows are
-     rebuilt on every search, so each pilot paper is found by its title and read while it is on the page. */
+     rebuilt on every search, so each summarised paper is found by its title and read while it is on the page.
+
+     The rollout has reached nearly every published paper and will reach all of them, so this block cannot count on
+     the data to hold a paper without a summary on the first page (it used to, and crashed once the rollout left
+     only an older one). It loads the page with one paper's summary taken out of the data, and that paper stands
+     for "every other paper". */
   {
-    const pg = load('index.html', '#papers');
+    // A published paper that has a summary and the key finding and bullets the page falls back on (read from a first load of the page).
+    const left = load('index.html', '#papers').w.eval('RESEARCH_DATA').find(r => r.summary && r.keyFinding && (r.takeaways || []).length);
+    // Its summary is deleted from the data by a script placed straight after the summaries file, ahead of the code that attaches them.
+    const dropSummary = id => html => {
+      const at = html.indexOf('const PAPER_SUMMARIES');
+      const end = html.indexOf('</script>', at);
+      if (at < 0 || end < 0) throw new Error('the summaries are no longer an inline classic script: update dropSummary in this test');
+      return html.slice(0, end + 9) + `<script>delete PAPER_SUMMARIES[${JSON.stringify(String(id))}];</script>` + html.slice(end + 9);
+    };
+    const pg = load('index.html', '#papers', left ? { transform: dropSummary(left.id) } : {});
     const sd = pg.d, sw = pg.w;
     const fire = (el, type) => el.dispatchEvent(new sw.Event(type, { bubbles: true }));
     const open = row => { const tg = row.querySelector('.src-toggle'); if (tg.getAttribute('aria-expanded') !== 'true') tg.click(); return row; };
@@ -4221,7 +4240,8 @@ const syncedTextTests = async () => {
     };
     const pilot = [];
     for (const id of pilotIds) pilot.push(await read(id));
-    box.value = ''; fire(box, 'input'); await wait(300);
+    // The paper left without a summary, found by its title. (With none left, every row is plain and the first one on the page will do.)
+    box.value = left ? left.title : ''; fire(box, 'input'); await wait(300);
     const plain = open(sd.querySelector('.src-row:not([data-summary])'));
     const plainId = plain.dataset.entryId, plainBullet = plain.querySelector('.src-takeaways li').textContent.trim().toLowerCase().slice(0, 40);
     ok('some papers carry a summary and the rest do not', pilot.length > 0 && pilot.length < research.length && pilot.every(p => p.marked) && !!plain, 'summarised rows: ' + pilot.length);
