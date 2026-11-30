@@ -520,5 +520,35 @@
     "panelLabelledBy": "viewPolicy",
     "announce": "Policy landscape view",
     "hash": "#links/ai-audit-mandate"
+  },
+  "#all/topic/bias": {
+    "errors": [],
+    "bodyClasses": [
+      "all-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: All view",
+    "hash": "#all/topic/bias"
+  },
+  "#all/topic/nowhere": {
+    "errors": [],
+    "bodyClasses": [
+      "all-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: All view",
+    "hash": "#all"
   }
 }

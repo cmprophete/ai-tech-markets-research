@@ -7,8 +7,9 @@
                                                    (#all, #legislation, #enforcement and #cases are the four sections of the one Government action tab)
                                                    (#sources, #research and #changelog are retired
                                                    aliases of #papers, and #solutions of #policy)
-       #policy/<policy-id> #entry/<entry-id> #fact-bank/<paper-id> #enforcement/<place> #cases/<place> #brief/<section> #links #links/<policy-id> #compare #compare/<policy-a>/<policy-b>
-                                               ... parameterised (a place is federal, states (every state at once) or a state's name: #enforcement/texas; a section of the Brief is a pathway, an idea
+       #policy/<policy-id> #entry/<entry-id> #fact-bank/<paper-id> #enforcement/<place> #cases/<place> #all/topic/<topic-id> #brief/<section> #links #links/<policy-id> #compare #compare/<policy-a>/<policy-b>
+                                               ... parameterised (a place is federal, states (every state at once) or a state's name: #enforcement/texas; #all/topic/bias is All with that one topic chip pressed and nothing else
+                                                   chosen, the link a policy card's Government action section gives (65-policy-gov.js), and an id that is no topic opens All as #all; a section of the Brief is a pathway, an idea
                                                    or sources: #brief/workers; the tab was called Agenda until 2026-11-19, and #agenda and #agenda/<section> still land on it;
                                                    the Landscape's Compare view is #compare/<policy-a>/<policy-b>, two policies' ids with A on the left, and #compare on the pair it opens with:
                                                    two ids that are not both policies on the page open Compare on that first pair, with the address rewritten; its Links view is #links/<policy-id>, the policy
@@ -61,7 +62,7 @@
     // Government action is ONE tab with four sections (since 2026-11-17; Enforcement and Legislation were two tabs of a group before that; All, which holds everything, was added on 2026-11-18), each a view of its own with an address of its own,
     // and the nav tab for all three is #viewGovernment (setView in 70-render.js marks it, and the switch under the masthead moves between them). `legislation` is the map and the bills and keeps the
     // route it has always had (it was in the Policy group until 2026-11-12); `enforcement` and `cases` are the two kinds of row in data/legislation-actions.js (55-enforcement.js).
-    all:                { view: 'all' },   // everything at once: the bills, the enforcement actions and the key cases; the tab opens on it
+    all:                { view: 'all', enter: govClearTopics },   // everything at once: the bills, the enforcement actions and the key cases; its address names the topic chosen (#all/topic/<id>, below), so a plain #all means none is
     legislation:        { view: 'legislation' },
     enforcement:        { view: 'enforcement' },
     cases:              { view: 'cases' },
@@ -93,6 +94,8 @@
     if (activeView === 'policy' && polViewMode === 'compare') return polCmpRoute();
     // ... and on Links the policy in the middle (polLinksRoute in 30-policy-links.js).
     if (activeView === 'policy' && polViewMode === 'links') return polLinksRoute();
+    // ... and All names the one topic chosen, if exactly one is (govAllRoute in 60-legislation.js): #all/topic/bias.
+    if (activeView === 'all') return govAllRoute();
     return ROUTE_FOR_VIEW[activeView] || 'about';
   }
 
@@ -124,6 +127,14 @@
         enfOpenPlace(tail);
         setView(head);
         history.replaceState(null, '', '#' + enfRoute());
+        return true;
+      }
+      // All on one topic (the "See them" link of a policy card's Government action section, or one that was shared): the section opens with that one topic chip pressed and nothing else chosen (govSetTopic). An id that
+      // is no topic of the page (mistyped, or a topic since renamed) opens All as it is with no topic chosen, and the address bar is rewritten to say so (setHash is off while a route is applied, so it is written here).
+      if (head === 'all' && tail === 'topic') {
+        govSetTopic(tail2);
+        setView('all');
+        history.replaceState(null, '', '#' + currentRoute());
         return true;
       }
       // The Brief on one of its sections (a link from one of its source drawers, or one that was shared; #agenda/<section> was the address before 2026-11-19 and is still read): the view opens and the section is scrolled to,

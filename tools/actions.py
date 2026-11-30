@@ -53,7 +53,9 @@ GOOGLE SHEETS. Publish each tab as CSV (File > Share > Publish to web > pick the
 two links to `build --cases URL --enforcement URL`; the daily sync reads them from the repository
 variables CASES_SHEET_URL and ENFORCEMENT_SHEET_URL (see .github/workflows/research-sync.yml). The page
 never reads the Sheet, only this build step does. A published tab is readable by anyone who has its link,
-rows under review and `notes` included, as the research tab is.
+rows under review and `notes` included, as the research tab is. A title or banner row above a tab's header
+is fine: the header is the first of the top 10 rows that has the `matter` and `who acted` columns, and the
+snapshots never keep the banner.
 
 No dependencies beyond the Python standard library.
 """
@@ -88,6 +90,9 @@ COLUMNS = ["status", "date", "who acted", "jurisdiction", "matter", "description
 # A tab without one of these has not been set up yet; `topics` and `notes` may be missing.
 NEEDED = ("status", "date", "who acted", "jurisdiction", "matter", "description", "outcome",
           "checked", "source")
+# A tab's header row is the first of its top rows (research.HEADER_ROWS) that has both of these, so a
+# title or banner may sit above it, as it does on every tab of the Sheet since 2026-11-30.
+HEADER_NAMES = ("matter", "who acted")   # (HEADER, further down, is the generated file's header comment)
 
 UNDER_REVIEW, APPROVED, ARCHIVED = "under review", "approved", "archived"
 STATUSES = (UNDER_REVIEW, APPROVED, ARCHIVED)
@@ -158,9 +163,13 @@ def parse_date(text):
 
 def read_tab(text, tab):
     """Parse a tab's CSV. Returns (rows, error): rows are dicts keyed by COLUMNS plus `_n`, the row's
-    number in the Sheet (the header is row 1); error is a sentence when the tab is not set up."""
-    reader = csv.reader(io.StringIO(text))
-    header = next(reader, None)
+    number in the Sheet (rows above the header count, so with a title banner on row 1 and the header on
+    row 2 the first row of data is row 3); error is a sentence when the tab is not set up."""
+    lines = list(csv.reader(io.StringIO(text)))
+    at = research.header_at(lines, HEADER_NAMES, norm)
+    if at is None:
+        at = 0   # no top row names both: read the first one as the header, as before, so the message says what it found
+    header = lines[at] if at < len(lines) else None
     if not header:
         return [], f"the `{tab}` tab came back with no header row"
     names = [norm(h) for h in header]
@@ -169,7 +178,7 @@ def read_tab(text, tab):
         return [], (f"the `{tab}` tab has no column named " + ", ".join(f"`{c}`" for c in missing)
                     + " (headers found: " + ", ".join(h.strip() for h in header if h.strip()) + ")")
     rows = []
-    for n, cells in enumerate(reader, start=2):
+    for n, cells in enumerate(lines[at + 1:], start=at + 2):
         row = {c: "" for c in COLUMNS}
         seen = set()
         for name, value in zip(names, cells):
@@ -411,12 +420,15 @@ def fetch_tab(url, tab):
     """A published tab as CSV text, guarding against getting an HTML login or error page instead."""
     with urllib.request.urlopen(research.sheet_csv_url(url), timeout=30) as resp:
         text = resp.read().decode("utf-8")
-    first = text.split("\n", 1)[0].lower()
-    if text.lstrip()[:1] == "<" or "matter" not in first or "who acted" not in first:
+    at = research.header_at(research.sheet_rows(text), HEADER_NAMES, norm)
+    if at is None:
         raise SystemExit(
             f"actions: that URL did not return the `{tab}` tab as CSV.\n"
             "  In Google Sheets: File > Share > Publish to web > pick the tab > CSV, and use that link\n"
-            "  (or a .../export?format=csv&gid=... link).")
+            "  (or a .../export?format=csv&gid=... link). The header row (the one with `matter` and\n"
+            f"  `who acted`) has to be within the first {research.HEADER_ROWS} rows.")
+    if at:
+        print(f"  note: the `{tab}` tab has {at} row{'s' if at != 1 else ''} above its header (a title or banner row), skipped")
     return text
 
 
@@ -634,6 +646,50 @@ def _selftest():
     expect(not errs and len(entries) == 1, "columns are found by name, in any order, whatever their capitals")
     entries, errs, _ = compile_tabs({"enforcement": "", "cases": _csv([])}, lookup, today)
     expect(any("no header" in x for x in errs), "an empty export is refused")
+
+    # a title or banner above the header (every tab of the Sheet has had one since 2026-11-30)
+    banner_line = "AI Tracker: Research and Policy" + "," * (len(COLUMNS) - 1) + "\n"
+    plain_tabs = {"enforcement": _csv([good]), "cases": _csv([dict(good, matter="A case", jurisdiction="Federal")])}
+    with_banner = {t: banner_line + x for t, x in plain_tabs.items()}
+    a, ea, pa = compile_tabs(plain_tabs, lookup, today)
+    b, eb, pb = compile_tabs(with_banner, lookup, today)
+    expect(not ea and not eb and a == b and len(a) == 2, "a title banner above the header changes nothing: the same rows are published")
+    expect([r["_n"] for r in pa["enforcement"]] == [2] and [r["_n"] for r in pb["enforcement"]] == [3],
+           "a row's number is its number in the Sheet, so a banner pushes it down by one")
+    expect(compile_tabs({t: banner_line + "\n" + x for t, x in plain_tabs.items()}, lookup, today)[0] == a,
+           "a banner and a blank line above the header are skipped too")
+    _, errs, _ = compile_tabs({"enforcement": banner_line + _csv([dict(good, source="")]), "cases": _csv([])}, lookup, today)
+    expect(any("enforcement row 3" in x and "`source`" in x for x in errs),
+           "a problem names the row as the Sheet numbers it, the banner counted")
+    _, errs, _ = compile_tabs({"enforcement": banner_line, "cases": _csv([])}, lookup, today)
+    expect(any("no column named" in x for x in errs), "a tab that is only a banner is refused")
+    expect(snapshot_text(pb["enforcement"]) == snapshot_text(pa["enforcement"]) and "AI Tracker" not in snapshot_text(pb["enforcement"]),
+           "the snapshot never keeps the banner")
+
+    import contextlib, tempfile
+
+    def fetched(text):
+        """What fetch_tab makes of a tab served as a CSV file: (the text, what it printed), or (None, its message)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tab.csv")
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                fh.write(text)
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    got = fetch_tab("file://" + path, "enforcement")
+                return got, out.getvalue()
+            except SystemExit as e:
+                return None, str(e)
+
+    got, said = fetched(plain_tabs["enforcement"])
+    expect(got == plain_tabs["enforcement"] and said == "", "a tab with its header on row 1 is fetched as it was, and says nothing")
+    got, said = fetched(with_banner["enforcement"])
+    expect(got == with_banner["enforcement"] and "1 row above its header" in said, "a tab with a banner is fetched, and says it skipped one row")
+    got, said = fetched("<html><body>Sign in to continue</body></html>")
+    expect(got is None and "did not return the `enforcement` tab as CSV" in said, "an HTML page is refused")
+    got, said = fetched(plain_tabs["enforcement"].split("\n", 1)[1])
+    expect(got is None and f"first {research.HEADER_ROWS} rows" in said, "a tab with no header row is refused, saying how far down the tools look")
 
     # empty rows, ids and order
     entries, errs, parsed = run(enf=[good, {}, {"notes": ""}, dict(good, matter="Texas and Example Co", date="2026-07-01"),

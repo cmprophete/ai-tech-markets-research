@@ -146,3 +146,18 @@
       content: " (" attr(href) ")"; font-size: 9px; color: #555; word-break: break-all;
     }
   }
+
+  /* ── The Government action section of a card's dialog (src/js/65-policy-gov.js) ────────────────────────────────────
+     What the card points at in the Government action tab (worked out by the page from the card's own words). The named bills, enforcement actions and key cases are the dialog's own bulleted list (.pol-modal-list, with its link style), and under each line is a note
+     in the size and colour of the Government action tables' notes (.leg-status-note: 13px, muted), plain text, since it is for reading. The topic lines are the dialog's body paragraph (.pol-modal-text). No type
+     size or colour here is new. */
+  .pol-gov-body { display: flex; flex-direction: column; gap: 10px; }
+  .pol-gov-list { gap: 10px; }
+  .pol-gov-title { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }   /* a bill's official title can run to many lines: two show, and the whole title is the line's tooltip */
+  .pol-gov-note { margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+  .pol-gov-topic { margin: 0; }
+  .pol-gov-topic a { white-space: nowrap; }   /* "See them in Government action" stays whole on one line, however narrow the dialog: a link split over two lines is hard to hit */
+  @media print {
+    body.pol-modal-open .pol-gov-title { display: block; overflow: visible; }   /* paper shows every line of a title */
+    body.pol-modal-open .pol-modal-text a[data-gov-topic]::after { content: none; }   /* an address inside this page means nothing on paper */
+  }
