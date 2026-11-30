@@ -23,6 +23,9 @@ content/research.csv (your committed audit trail), and rebuilds. You never manag
 ids in the sheet: a new row can leave `id` blank and `build` gives it a stable id
 by matching its sourceUrl to the last snapshot, so re-pulling never reshuffles ids.
 The published page never fetches the sheet -- only this build step does.
+A title or banner row above the header row is fine: the header is the first of the
+top 10 rows that has the `title` and `sourceUrl` columns, and the snapshot never keeps
+the banner. (Every tab of the Sheet was given one on 2026-11-30.)
 
 WHAT THIS OWNS. Only the RESEARCH_DATA array inside data/tracker-data.js.
 POLICY_DATA, AGENDA_DATA and CATEGORIES stay hand-edited in that file and are left
@@ -668,19 +671,54 @@ def sheet_csv_url(url):
     return url
 
 
+# A tab may carry a title or banner above its header row (the Sheet's tabs were given one on
+# 2026-11-30), and a published tab's CSV starts at row 1 of the Sheet. So the header is the first
+# of the top HEADER_ROWS rows that names the columns the tool needs, not necessarily row 1. The
+# snapshots the tools write never keep the banner, so they stay header-first.
+HEADER_ROWS = 10
+
+
+def sheet_rows(text):
+    """A tab's CSV text as a list of rows of cells. An HTML page (what a login or an error comes
+    back as) is no sheet at all: []."""
+    return [] if text.lstrip()[:1] == "<" else list(csv.reader(io.StringIO(text)))
+
+
+def header_at(rows, wanted, norm=None):
+    """Index of the header row among the top HEADER_ROWS of `rows` (lists of cells): the first one
+    that has a cell for every name in `wanted`, compared lower case with white space squeezed (and
+    an underscore counting as a space, unless `norm` says otherwise). None when no row has them all:
+    an HTML page, the wrong tab, an empty file, or a header further down than the tools look."""
+    norm = norm or (lambda s: " ".join((s or "").replace("_", " ").split()).lower())
+    for i, cells in enumerate(rows[:HEADER_ROWS]):
+        names = {norm(c) for c in cells}
+        if all(w in names for w in wanted):
+            return i
+    return None
+
+
 def fetch_entries(url):
     """Fetch a published sheet as CSV and parse it, guarding against getting an
     HTML login/error page instead of the data. Returns (entries, columns): the parsed
-    rows and the set of header names the sheet has."""
+    rows and the set of header names the sheet has. Rows above the header (a title
+    banner) are skipped, with a note."""
     with urllib.request.urlopen(sheet_csv_url(url), timeout=30) as resp:
         text = resp.read().decode("utf-8")
-    header = text.split("\n", 1)[0].lower()
-    if text.lstrip()[:1] == "<" or "sourceurl" not in header or "title" not in header:
+    rows = sheet_rows(text)
+    at = header_at(rows, ("sourceurl", "title"))
+    if at is None:
         raise SystemExit(
             "research: that URL did not return the sheet as CSV.\n"
             "  In Google Sheets: File > Share > Publish to web > CSV, and use that link\n"
-            "  (or a .../export?format=csv link).")
-    reader = csv.DictReader(io.StringIO(text))
+            "  (or a .../export?format=csv link). The header row (the one with `title` and\n"
+            f"  `sourceUrl`) has to be within the first {HEADER_ROWS} rows.")
+    if at:
+        print(f"  note: skipped {at} row{'s' if at != 1 else ''} above the header (a title or banner row)")
+    # Hand DictReader only what is under the banner, written back out so quotes and line breaks
+    # inside cells keep reading the way they did.
+    buf = io.StringIO()
+    csv.writer(buf, lineterminator="\n").writerows(rows[at:])
+    reader = csv.DictReader(io.StringIO(buf.getvalue()))
     columns = set(reader.fieldnames or [])
     return [row_to_entry(r) for r in reader], columns
 
@@ -1199,6 +1237,76 @@ def _reference_selftest():
     return done[0], problems
 
 
+def _header_selftest():
+    """Finding the header under a title banner (a published tab starts at row 1 of the Sheet, and the
+    Sheet's tabs carry a banner there). Throwaway files only: nothing real is read or written. Returns
+    (number of checks, list of what went wrong)."""
+    import contextlib, tempfile
+    problems, done = [], [0]
+
+    def expect(ok, what):
+        done[0] += 1
+        if not ok:
+            problems.append(what)
+
+    head = ["id", "date", "title", "sourceUrl", "status", "takeaways"]
+    body = [["1", "2026-01-02", "A study, with a comma", "https://example.org/1", "approved", 'one\ntwo "quoted"'],
+            ["2", "2026-01-03", "B", "https://example.org/2", "under review", ""]]
+    banner = ["AI Tracker: Research and Policy"]
+    wanted = ("sourceurl", "title")
+
+    def tab(*above):
+        """The rows of a tab: what sits above the header (padded like a Sheet export, a blank line stays
+        blank), then the header, then the data."""
+        return [(list(r) + [""] * (len(head) - len(r))) if r else [] for r in above] + [head] + body
+
+    def served(rows=None, text=None):
+        """What fetch_entries makes of a tab served as a CSV file: (entries, columns, what it printed),
+        or (None, None, the message it stopped with)."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "tab.csv")
+            with open(path, "w", encoding="utf-8", newline="") as fh:
+                if text is None:
+                    csv.writer(fh, lineterminator="\n").writerows(rows)
+                else:
+                    fh.write(text)
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    entries, columns = fetch_entries("file://" + path)
+                return entries, columns, out.getvalue()
+            except SystemExit as e:
+                return None, None, str(e)
+
+    expect(header_at(tab(), wanted) == 0, "a header on row 1 is found at index 0: a tab without a banner reads as before")
+    expect(header_at(tab(banner), wanted) == 1, "one banner row above the header is skipped")
+    expect(header_at(tab(banner, []), wanted) == 2, "a banner and a blank line above the header are skipped")
+    expect(header_at(tab(*[banner] * 9), wanted) == 9 and header_at(tab(*[banner] * 10), wanted) is None,
+           "the header may sit as low as the tenth row, and no lower")
+    expect(header_at([["title"], ["sourceUrl"], head], wanted) == 2, "a row that has only one of the names is not the header")
+    expect(header_at([[" TITLE ", "SourceUrl "]], wanted) == 0, "names match whatever the case and the spacing")
+    expect(header_at([], wanted) is None and header_at([[]], wanted) is None, "an empty file has no header")
+
+    plain, cols, said = served(tab())
+    expect(plain is not None and len(plain) == 2 and cols == set(head) and said == "",
+           "a tab with its header on row 1 reads as it always did, and says nothing")
+    expect(plain is not None and plain[0]["title"] == "A study, with a comma"
+           and plain[0]["takeaways"] == ["one", 'two "quoted"'],
+           "commas, quotes and line breaks inside a cell survive")
+    for above, label in (((banner,), "one banner row"), ((banner, []), "a banner row and a blank line"),
+                         ((banner, ["A subtitle"]), "two banner rows")):
+        got, cols, said = served(tab(*above))
+        expect(got == plain and cols == set(head), f"{label} above the header: the same entries and the same columns")
+        expect(f"skipped {len(above)} row" in said, f"{label}: it says how many rows it skipped")
+    got, _, said = served(text="<!DOCTYPE html><html><body>Sign in to continue</body></html>")
+    expect(got is None and "did not return the sheet as CSV" in said, "an HTML page is refused")
+    got, _, said = served(body)
+    expect(got is None and "did not return the sheet as CSV" in said, "a tab with no header row is refused")
+    got, _, said = served(tab(*[banner] * 10))
+    expect(got is None and f"first {HEADER_ROWS} rows" in said, "a header lower than the tenth row is refused, and the message says how far down the tools look")
+    return done[0], problems
+
+
 def cmd_selftest():
     """Prove the FULL pipeline is lossless on the live data, touching nothing:
     parse -> CSV -> parse -> serialize -> parse, then deep-compare to the original.
@@ -1232,7 +1340,7 @@ def cmd_selftest():
         print(f"selftest FAILED: {diffs} entr(y/ies) changed by the round-trip", file=sys.stderr)
         return 1
     print(f"  selftest ok  full CSV round-trip is identical for all {len(a)} entries")
-    for kind, group in (("status-rule", _rules_selftest), ("reference", _reference_selftest)):
+    for kind, group in (("status-rule", _rules_selftest), ("reference", _reference_selftest), ("header", _header_selftest)):
         checks, problems = group()
         if problems:
             print(f"selftest FAILED: {len(problems)} of {checks} {kind} checks failed:", file=sys.stderr)

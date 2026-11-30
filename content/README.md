@@ -45,6 +45,8 @@ name, because the Sheet's columns are in a different order from the snapshot's:
 | `takeaways` | The bullet points. **One per line inside the cell** (Alt+Enter in Excel, Ctrl+Enter / a line break in Google Sheets). At least one. |
 | `extra_json` | Machine-managed. A few featured studies carry extra data (e.g. a `highlight`) here as JSON. The Marquee research band that displayed `highlight` was removed 2026-11-11, so it is kept but no longer shown. **Leave it alone** unless you know what it is. |
 
+**A title row above the header is fine.** Every tab of the Sheet has a banner on row 1 and its header on row 2 (since 2026-11-30). The sync takes the header from the first of the top ten rows that has the columns it needs (`title` and `sourceUrl` here; `matter` and `who acted` on the other two tabs), so keep the header within the first ten rows. The banner never reaches the snapshots, which stay header-first, and the run's log says how many rows it skipped.
+
 ## What the status does
 
 | `status` | Reaches the site? | What the sync checks |
@@ -125,7 +127,7 @@ snapshots `content/enforcement.csv` and `content/cases.csv`. Add, change, approv
 Sheet**; never edit those three files, and never commit a local `build`. `python3 tools/actions.py check`
 (which CI runs) fails if the data file is not what the snapshots build, so a hand edit is caught.
 
-The two tabs have the same columns, read by header name (their order does not matter):
+The two tabs have the same columns, read by header name (their order does not matter, and a title row above the header is skipped, as on the research tab):
 
 | Column | What goes in it |
 |---|---|
