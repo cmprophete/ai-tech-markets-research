@@ -368,6 +368,10 @@
       ${prosConsHTML}
       ${landscapeHTML}
       ${lastReviewedHTML}`;
+    // Government action (65-policy-gov.js): what this card points at in that tab, worked out from its own words and the Legislation data, a section of its own after the card's own sections, and ahead of the References
+    // and the date line (those are put before the date line below, so they follow it). The card's own text is not touched.
+    const gov = polGovSection(p);
+    if (gov) { const gb = document.getElementById('polModalBody'); gb.insertBefore(gov, gb.querySelector('.pol-modal-lastreviewed')); }
     // References listed in the card's Google Doc (synced text only): a section of their own, as the author wrote them.
     if (Array.isArray(p.references) && p.references.length) {
       const body = document.getElementById('polModalBody');
