@@ -1580,7 +1580,9 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
   const copies = pg => { const got = []; pg.w.document.execCommand = () => { const t = pg.w.document.querySelector('textarea'); got.push(t && t.value); return true; }; return got; };
   const prints = pg => { const seen = []; pg.w.print = () => seen.push({ cls: pg.d.body.className, titles: all(pg, '#polDraftSheet .pol-draft-title').map(h => h.textContent), docs: all(pg, '#polDraftSheet .pol-draft-doc').length }); return seen; };
   // What a card's dialog says (the labels over its text and lists, with what is under each) and what its own "Copy as draft" copies, read by opening it from the All view's tile and closing it again.
-  const labelled = root => !root ? [] : all({ d: root }, '.pol-modal-label').map(l => [l.textContent.trim(), ((l.nextElementSibling && l.nextElementSibling.textContent) || '').replace(/\s+/g, ' ').trim()]).filter(([, t]) => t);
+  // (The Government action section, which every dialog has since 2026-11-30, is left out of the comparison: the page works it out live from the lists, so it is not the card's words, and the draft and the sheet, which are copies of the
+  // card's words, do not carry it: its counts would go stale in a document that is copied or printed.)
+  const labelled = root => !root ? [] : all({ d: root }, '.pol-modal-label').map(l => [l.textContent.trim(), ((l.nextElementSibling && l.nextElementSibling.textContent) || '').replace(/\s+/g, ' ').trim()]).filter(([label, t]) => t && label !== 'Government action');
   const dialogOf = (pg, title, got) => {
     const tile = all(pg, '.pol-cat-card').find(c => c.querySelector('.pol-cat-card-title').textContent === title);
     if (!tile) return { draft: '(no tile for ' + title + ')', sections: [] };
@@ -3681,6 +3683,261 @@ const legislationLoadTests = async () => {
   ok('the other tabs never load them', other.w.eval('typeof LEGISLATION_FEEDS') === 'undefined' && other.w.eval('LEGISLATION_DATA.length') === 0);
 };
 
+/* ── policy cards linked to Government action (2026-11-30) ──────────────────────────────────────────────────
+   A card's dialog has a Government action section, worked out by the page from the card's own words and the Legislation data (src/js/65-policy-gov.js): the topics the card is about, with the tab's own counts; the bills, enforcement
+   actions and key cases the card names; or "No AI legislation tracked for this idea". Nothing is stored, so what is proved here is the rule and what only the page can show. The first world is made here (its own topics, bills, actions and
+   cards, each card written to isolate one condition of the rule, so no check depends on what the cards or the bills say today); the last group takes every real card and holds it to what does not change with the data: that it is stable,
+   that every count is the tab's own (a link opens the tab on that topic with the very numbers the card quoted), and that nothing it names is a bill the tab does not list. */
+const policyGovTests = async () => {
+  const swap = (name, value) => html => {
+    const marker = `const ${name} = [`;
+    if (!html.includes(marker)) throw new Error(`the data no longer declares ${name} as an array literal: the policy card tests cannot set its real rows aside`);
+    return html.replace(marker, () => `const ${name} = ${JSON.stringify(value)}; const __REAL_${name} = [`);
+  };
+  const base = load('index.html', '#policy');
+  const realCards = base.w.eval('POLICY_DATA.map(p => p.id)'), realTopics = base.w.eval('LEGISLATION_TOPICS.map(t => t.id)');
+  const labelOf = (d, t) => [...d.querySelectorAll('#polModalBody .pol-modal-label')].find(l => l.textContent.trim() === t);
+  const gov = d => d.querySelector('#polModalBody .pol-modal-gov');
+  const flat = el => el.textContent.replace(/\s+/g, ' ').trim();
+  const govText = d => (gov(d) ? [...gov(d).children].map(flat).join(' ') : null);
+  const topicLines = d => [...d.querySelectorAll('#polModalBody .pol-gov-topic')].map(flat);
+  const labels = d => topicLines(d).map(t => t.split(':')[0]);
+  const items = d => [...d.querySelectorAll('#polModalBody .pol-gov-item')];
+  const NONE = 'No AI legislation tracked for this idea. Our list covers bills about AI only, so a bill that does not name AI is not counted.';
+
+  /* ── A. the section is on every card from the start ──────────────────────────────────────────────────── */
+  const first = load('index.html', '#policy/' + realCards[0]);
+  await settle(10);
+  ok('every card has the section from the start (there is no tab to switch it on): headed Government action, in a block of its own, and its bills are asked for when a card is opened', !!gov(first.d) && gov(first.d).querySelector('.pol-modal-label').textContent === 'Government action' &&
+     gov(first.d).children.length === 2 && first.d.getElementById('legislationArea').getAttribute('data-bills') === 'ready');
+  ok('the Government action section is not mentioned by any console message', !first.warns.some(m => /government action/i.test(m)) && first.errors.filter(e => !/data validation/.test(e)).length === 0, first.errors.concat(first.warns).join(' | '));
+
+  /* ── B. a world made here ────────────────────────────────────────────────────────────────────────────── */
+  const TOPICS = [{ id: 'ta', label: 'Alpha topic', words: ['alphaword', 'alphaterm'] }, { id: 'tb', label: 'Beta topic', words: ['betaword', 'betaterm', 'betathree'] },
+                  { id: 'tc', label: 'Gamma topic', words: ['gammaword', 'gammaterm'] }, { id: 'td', label: 'Delta topic', words: ['deltaword', 'deltaterm'] }];
+  const src = u => ({ label: 'Legislature', url: u });
+  const bill = (id, place, number, title, stage, extra) => Object.assign({ id, level: place === 'federal' ? 'federal' : 'state', bill: number, title, session: place === 'federal' ? '119th Congress' : '2026', stage, source: src('https://example.org/' + id) }, place === 'federal' ? {} : { state: place }, extra);
+  const BILLS = [
+    bill('t-fed-1', 'federal', 'H.R. 1; S. 2', 'The alphaword act', 'committee'),
+    bill('t-ca-5', 'CA', 'AB 5', 'An alphaword and betaword act', 'enacted'),
+    bill('t-nj-7', 'NJ', 'A 7', 'A betaword act', 'committee'),
+    bill('t-hidden', 'TX', 'HB 9', 'An alphaword mention', 'committee', { passing: true }),
+    bill('t-dead', 'TX', 'HB 10', 'An alphaword failure', 'failed'),
+    bill('t-il-3773', 'IL', 'HB 3773', 'Alphaterm requirements', 'committee'),
+    bill('t-nj-1840', 'NJ', 'S 1840', 'A deltaword bill', 'committee'),
+    bill('t-fed-3108', 'federal', 'H.R. 9352; S. 3108', 'The Work Notice Act', 'committee'),
+    bill('t-fed-8818', 'federal', 'H.R. 8818', 'Some Federal Act', 'committee'),
+    bill('t-ca-53', 'CA', 'SB 53', 'Transparency in the models', 'enacted'),
+    bill('t-fed-2385', 'federal', 'H.R. 2385', 'CREATE AI Act of 2025', 'committee'),
+    bill('t-fed-4441', 'federal', 'S. 4441', 'CREATE AI Act', 'committee'),
+    bill('t-nj-32', 'NJ', 'A 32', 'A thirty-two bill', 'committee'),
+    bill('t-fed-3', 'federal', 'S. 3', 'A percent bill', 'committee'),
+  ];
+  const ODD = 'FTC and <i>Example</i> "Co" & sons';
+  const ACTIONS = [
+    { id: 'enf-one', kind: 'enforcement', level: 'federal', body: 'Federal Trade Commission', date: '2026-01-02', title: ODD, uses: ['ta'], what: 'x', outcome: 'Consent order', asOf: '2026-02-03', url: 'https://example.org/enf-one' },
+    { id: 'case-one', kind: 'case', level: 'state', state: 'TX', body: 'Texas court', date: '2026-01-05', title: 'Co v. State', uses: ['ta', 'tb'], what: 'x', outcome: 'Pending', asOf: '2026-02-04', url: 'javascript:alert(1)' },
+    { id: 'case-two', kind: 'case', level: 'federal', body: 'A federal court', date: '2025-01-05', title: 'Other case', uses: [], what: 'x', url: 'https://example.org/case-two' },
+    { id: 'enf-two', kind: 'enforcement', level: 'state', state: 'NY', body: 'New York Attorney General', date: '2026-03-03', title: 'NY and Delta Co', uses: ['td'], what: 'x', url: 'https://example.org/enf-two' },
+  ];
+  // a card, with every field the dialog reads; one condition of the rule each
+  const card = (id, category, title, summary, more) => Object.assign({ id, category, title, summary, rationale: '', landscape: '', strengths: [], risks: [], pairsWith: [], competesWith: [] }, more);
+  const CARDS = [
+    card('fx-ok', 'civil-rights', 'Alphaword Rules', 'Require alphaword notices when AI is used in decisions. Covered AI systems include alphaterm tools.'),
+    card('fx-notabout', 'civil-rights', 'Plain Rules', 'Require plain notices for AI users. Betaword and betaterm duties apply to AI systems, and betaword audits too.'),
+    card('fx-notai', 'civil-rights', 'Gammaword Rules', 'Require gammaword notices. Gammaterm duties apply to lenders and gammaword audits.'),
+    card('fx-one', 'civil-rights', 'Deltaword Rules', 'Require deltaword notices when AI is used.'),
+    card('fx-split', 'labor-rights', 'Alphaword Rules', 'Require notices when AI is used; alphaterm duties apply to lenders in general.'),
+    card('fx-area', 'safety-net', 'Alphaword Rules', 'Require alphaword notices when AI is used in decisions. Covered AI systems include alphaterm tools.'),
+    card('fx-markup', 'labor-rights', 'Rules', '<strong>Require</strong> alphaword notices when AI is used&nbsp;in decisions.{{cite:12}}<br><br>Covered AI systems include <a href="https://example.org">alphaterm</a> tools &amp; more.'),
+    card('fx-paras', 'labor-rights', 'Rules', '<p>Alphaword rules.</p><p>AI systems use alphaterm tools.</p>'),
+    card('fx-challenge', 'labor-rights', 'Betaword Rules', 'Require betaword notices.', { rationale: 'Without them AI systems use betaterm unchecked.' }),
+    card('fx-order', 'civil-rights', 'Betaword and Alphaword Rules', 'Require notices when AI uses betaterm, betathree and alphaterm.'),
+    card('fx-none', 'civil-rights', 'Plain Words', 'Nothing here is about any topic at all.'),
+    card('fx-named', 'safety-net', 'Money Rules', 'Pay everyone a sum.', {
+      landscape: 'Illinois’s House Bill 3773 and New Jersey’s S.1840 (2026) set the pace, while California’s Transparency Act (SB 53) is law. Federal vehicles are the Work Notice Act (S.3108, 119th Congress), H.R. 8818 (118th Congress), and the CREATE AI Act. ' +
+        'New Jersey\u2019s A 32-hour week and S 3 percent are not bills, and Texas HB 9 and Texas HB 10 are bills the tab does not list. In Texas, H.B. 99 is nothing. See Co v. State, and the Missing Case. New Jersey’s guidance document, which says a good many things in one long clause, and its A 7 would help.',
+      risks: ['Illinois’s HB 3773 may be repeated.'] }),
+  ];
+  const world = async () => {
+    const r = load('index.html', '#policy', { transform: swap('LEGISLATION_ACTIONS', ACTIONS) });
+    await settle(5);
+    click(r.w, r.d, 'viewGovernment'); await settle(10);   // the real bills arrive
+    r.w.eval(`LEGISLATION_TOPICS.length = 0; LEGISLATION_TOPICS.push(...${JSON.stringify(TOPICS)}); LEGISLATION_DATA.length = 0; LEGISLATION_DATA.push(...${JSON.stringify(BILLS)}); POLICY_DATA.push(...${JSON.stringify(CARDS)});`);
+    r.d.getElementById('legislationArea').dispatchEvent(new r.w.Event('legislation:refresh'));
+    click(r.w, r.d, 'viewPolicy'); await settle(3);
+    return r;
+  };
+  const W = await world();
+  const w = W.w, d = W.d;
+  const open = async id => { w.location.hash = '#policy/' + id; await settle(3); };
+
+  // the rule: a topic when the card is about it (title, or the first clause of the summary) AND speaks of it where it speaks of AI (two different words of it in the title and the AI sentences of the summary and the challenge)
+  await open('fx-ok');
+  ok('a card is about a topic when its title or its first sentence says so, and it speaks of it where it speaks of AI (two different words, the title\'s counted): the line reads as the tab\'s own counts, and the link goes to the topic',
+     JSON.stringify(topicLines(d)) === JSON.stringify(['Alpha topic: 3 bills (1 enacted), 1 enforcement action and 1 key case. See them in Government action']) && d.querySelector('#polModalBody .pol-gov-topic a').getAttribute('href') === '#all/topic/ta', topicLines(d).join(' | '));
+  await open('fx-notabout');
+  ok('two words in sentences about AI are not enough when the card is not about the topic (nothing in its title or first sentence): no topic, and the card says so', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  await open('fx-notai');
+  ok('words of a topic in sentences that do not name AI are not enough: the bills here are about AI, and a card can say "workers" without being about the bills on work', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  await open('fx-one');
+  ok('one word of a topic, however often it is said, is not enough: the topic needs two different ones', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  await open('fx-split');
+  ok('a semicolon ends a clause, so the AI in one clause does not lend its sentence to the words of the next (a list of priorities is read one priority at a time)', labels(d).length === 0, govText(d));
+  await open('fx-area');
+  ok('a card outside the areas that govern what AI may do (Labor & Worker Rights, Mitigating Harms) has no topic, whatever its words: an income program shares "workers", "insurance" and "jobs" with the bills without being about them', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  await open('fx-markup');
+  ok('markup, entities, {{cite}} tokens and the ends of paragraphs are read as the text they make: the card is about the Alpha topic', JSON.stringify(labels(d)) === JSON.stringify(['Alpha topic']), govText(d));
+  await open('fx-paras');
+  ok('a paragraph or a list item is a sentence of its own, however the markup is written (no space between two paragraphs is still two sentences): the words in one are not lent to the AI in the next', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  await open('fx-challenge');
+  ok('the card\'s challenge paragraph counts as well as its summary', JSON.stringify(labels(d)) === JSON.stringify(['Beta topic']), govText(d));
+  await open('fx-order');
+  ok('the strongest topic comes first, the page\'s own order among equals (Beta has three words and Alpha two, though Alpha is first in the list of topics)', JSON.stringify(labels(d)) === JSON.stringify(['Beta topic', 'Alpha topic']), labels(d).join());
+  await open('fx-none');
+  ok('a card with no topic and nothing named says that no AI legislation is tracked for it, and why (the bill list is about AI only), with no link; it means nothing was linked, not that no such bill exists', govText(d) === 'Government action ' + NONE && !gov(d).querySelector('a'), govText(d));
+
+  // the named bills
+  await open('fx-named');
+  const named = items(d), titleOf = i => flat(i.querySelector('.pol-gov-title')), noteOf = i => flat(i.querySelector('.pol-gov-note'));
+  ok('a card names the bills it cites, by number or short title, in the order it names them, and nothing it merely mentions: Illinois\' House Bill 3773 (state in the clause), New Jersey\'s S.1840, California\'s SB 53, S.3108 (also named by its title, once), the CREATE AI Act (both its bills), the case named, and A 7 (the state earlier in a long clause)',
+     named.map(titleOf).join(' || ') === 'HB 3773, Alphaterm requirements || S 1840, A deltaword bill || SB 53, Transparency in the models || H.R. 9352; S. 3108, The Work Notice Act || H.R. 2385, CREATE AI Act of 2025 || S. 4441, CREATE AI Act || Co v. State || A 7, A betaword act', named.map(titleOf).join(' || '));
+  ok('and not these: "H.R. 8818 (118th Congress)" (the lists hold the 119th Congress, and the number starts again every Congress), "A 32-hour week" and "S 3 percent" (not bill numbers, though the tab lists an A 32 in New Jersey, named in that clause, and an S. 3), Texas HB 9 and HB 10 (the tab lists neither: one only lightly mentions AI, one failed), Texas H.B. 99 (no such bill) and "the Missing Case" (no matter of that name)',
+     !named.some(i => /8818|32|Some Federal|HB 9|HB 10|99|Missing/i.test(titleOf(i))), named.map(titleOf).join(' || '));
+  ok('a named bill is its number and official title linked to its own page in a new tab, with its place and stage beneath it in plain text; a named case is its matter, linked only if its address is http or https, with its kind, who acted and its outcome and the day it was checked',
+     named[0].querySelector('a').getAttribute('href') === 'https://example.org/t-il-3773' && named[0].querySelector('a').getAttribute('target') === '_blank' && named[0].querySelector('a').getAttribute('rel') === 'noopener' && noteOf(named[0]) === 'Illinois bill · In committee' &&
+     noteOf(named[2]) === 'California bill · Enacted' && noteOf(named[3]) === 'Federal bill · In committee' && !named[6].querySelector('a') && noteOf(named[6]) === 'Key case · Texas court · Pending, checked February 4, 2026', noteOf(named[6]));
+  ok('a bill\'s full title is the line\'s tooltip, since the page shows two lines of it, and a title is text, never markup', named[0].querySelector('.pol-gov-title').getAttribute('title') === 'HB 3773, Alphaterm requirements');
+  ok('the named rows are a bulleted list, and a card that names things and is about no topic does not say that nothing is tracked for it', d.querySelectorAll('#polModalBody ul.pol-modal-list.pol-gov-list').length === 1 && !/No AI legislation tracked/.test(govText(d)) && labels(d).length === 0);
+  const odd = load('index.html', '#policy', { transform: swap('LEGISLATION_ACTIONS', [Object.assign({}, ACTIONS[0], { title: 'Example & "Co" sons v. State' })]) });
+  await settle(5);
+  click(odd.w, odd.d, 'viewGovernment'); await settle(10);
+  odd.w.eval(`LEGISLATION_DATA.length = 0; POLICY_DATA.push(${JSON.stringify(card('fx-odd', 'civil-rights', 'Odd', 'See Example &amp; "Co" sons v. State here.'))});`);
+  click(odd.w, odd.d, 'viewPolicy'); odd.w.location.hash = '#policy/fx-odd'; await settle(5);
+  ok('an action named in a card\'s words is found even when its matter has an ampersand and quotes in it (the card writes the ampersand as an entity), and what is shown is the matter as text', items(odd.d).length === 1 && items(odd.d)[0].querySelector('.pol-gov-title').textContent === 'Example & "Co" sons v. State', items(odd.d).map(i => flat(i)).join('|'));
+
+  // the section's place and the card's own words
+  await open(realCards.length ? realCards.find(id => w.eval(`!!POLICY_DATA.find(p => p.id === '${id}' && p.references && p.references.length && p.docUpdated)`)) || 'fx-named' : 'fx-named');
+  const kids = [...d.querySelectorAll('#polModalBody > *')], at = el => kids.indexOf(el), refs = labelOf(d, 'References'), land = labelOf(d, 'Precedents & landscape'), dateLine = d.querySelector('#polModalBody .pol-modal-lastreviewed');
+  ok('the Government action section follows Precedents & landscape, and the References and the date line follow it', (!land || at(gov(d)) > at(land.parentElement)) && (!refs || at(refs.parentElement) > at(gov(d))) && (!dateLine || (at(dateLine) > at(gov(d)) && kids[kids.length - 1] === dateLine)),
+     kids.map(k => (k.querySelector('.pol-modal-label') || k).textContent.slice(0, 20)).join(' | '));
+  const before = JSON.stringify(w.eval('POLICY_DATA'));
+  for (const id of ['fx-ok', 'fx-named', 'fx-area']) await open(id);
+  ok('the card\'s own words are only read: the data of every card is the same after the sections have been worked out', JSON.stringify(w.eval('POLICY_DATA')) === before);
+
+  /* ── C. the bills load once, and a card that moved on is not written into ────────────────────────────── */
+  const lazy = load('index.html', '#policy');
+  await settle(5);
+  const tile = id => [...lazy.d.querySelectorAll('.pol-cat-card')].find(c => c.querySelector('.pol-cat-card-title').textContent === lazy.w.eval(`POLICY_DATA.find(p => p.id === '${id}').title`));
+  ok('opening the Landscape does not load the bills', lazy.d.getElementById('legislationArea').getAttribute('data-bills') === 'idle');
+  tile(realCards[0]).click();
+  ok('a card opened before the bills are in says they are loading, and asks for them (the same loader the Government action tab uses)', govText(lazy.d) === 'Government action Loading the bills.' && lazy.d.getElementById('legislationArea').getAttribute('data-bills') === 'loading', govText(lazy.d));
+  lazy.w.location.hash = '#policy/' + realCards[1];   // the dialog moves to another card before the bills arrive
+  await settle(10);
+  ok('the bills arrive: the card on screen has its section, there is one section, and nothing is left saying "Loading"', lazy.d.getElementById('legislationArea').getAttribute('data-bills') === 'ready' && !/Loading/.test(govText(lazy.d)) && lazy.d.querySelectorAll('#polModalBody .pol-modal-gov').length === 1 && lazy.errors.length === 0, `${govText(lazy.d)} | ${lazy.errors[0]}`);
+  ok('the bills were fetched once, however many cards asked', lazy.w.eval('document.querySelectorAll("script[src$=\'legislation-bills.js\']").length') === 1);
+  click(lazy.w, lazy.d, 'viewGovernment'); await settle(5);
+  ok('the tab, opened afterwards, finds them loaded and does not ask again', lazy.w.eval('document.querySelectorAll("script[src$=\'legislation-bills.js\']").length') === 1 && lazy.d.getElementById('legislationArea').getAttribute('data-bills') === 'ready');
+  const failing = load('index.html', '#policy', { transform: html => swap('LEGISLATION_ACTIONS', ACTIONS)(html).replace("loadPayload('data/legislation-bills.js')", "loadPayload('data/the-bills-are-not-here.js')") });
+  await settle(5);
+  failing.w.eval(`POLICY_DATA.push(${JSON.stringify(CARDS.find(c => c.id === 'fx-named'))}, ${JSON.stringify(CARDS.find(c => c.id === 'fx-none'))});`);
+  failing.w.location.hash = '#policy/fx-named'; await settle(10);
+  const failedTxt = govText(failing.d), failedItems = items(failing.d).map(i => flat(i.querySelector('.pol-gov-title')));
+  failing.w.location.hash = '#policy/fx-none'; await settle(5);
+  ok('when the bills cannot be loaded the card says so, still shows the key case it names (that needs no bills), and does not hang on "Loading"; a card with nothing to show then does not claim that no legislation is tracked, since it could not be known',
+     failing.d.getElementById('legislationArea').getAttribute('data-bills') === 'failed' && /The bills could not be loaded, so the bills this card names and the counts by topic are not shown here\./.test(failedTxt) && !/Loading/.test(failedTxt) && failedItems.join('|') === 'Co v. State' &&
+     !/No AI legislation tracked/.test(govText(failing.d)) && /could not be loaded/.test(govText(failing.d)), `${failedTxt} | ${failedItems} | ${govText(failing.d)}`);
+
+  /* ── D. the link ─────────────────────────────────────────────────────────────────────────────────────── */
+  // The tab has been left with a search, a status, a place and the checkbox: the link opens it clean, on that one topic.
+  click(w, d, 'viewGovernment'); await settle(3);
+  click(w, d, 'govSwitchLegislation');
+  w.eval("document.getElementById('legStateSelect').value = 'CA'");
+  d.getElementById('legStateSelect').dispatchEvent(new w.Event('change', { bubbles: true }));
+  const box = d.getElementById('legSearch'); box.value = 'zzz'; box.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(250);
+  const pass = d.getElementById('legPassing'); pass.checked = true; pass.dispatchEvent(new w.Event('change', { bubbles: true }));
+  d.getElementById('legStatus').value = 'enacted'; d.getElementById('legStatus').dispatchEvent(new w.Event('change', { bubbles: true }));
+  click(w, d, 'viewPolicy'); await open('fx-order');
+  ok('with leftovers in the tab (a search, a status, a place, the checkbox) a card\'s counts are the same: they are the tab with nothing chosen', topicLines(d).join('|') === 'Beta topic: 2 bills (1 enacted) and 1 key case. See them in Government action|Alpha topic: 3 bills (1 enacted), 1 enforcement action and 1 key case. See them in Government action', topicLines(d).join('|'));
+  d.querySelector('#polModalBody .pol-gov-topic a').dispatchEvent(new w.MouseEvent('click', { bubbles: true, cancelable: true }));
+  await settle(5);
+  const pressed = () => [...d.querySelectorAll('#legTopicPills button[aria-pressed="true"]')].map(b => b.getAttribute('data-topic')).join();
+  const tabTitle = () => d.getElementById('legBillsScope').textContent, listTitle = kind => (d.querySelector(`#enfTitle-${kind}`) || { textContent: '' }).textContent.trim();
+  ok('the link closes the dialog and opens the Government action tab on All, with its address, and the keyboard goes to the section\'s own button (it would otherwise be dropped at the top of the page)', !d.getElementById('polModal').classList.contains('open') && !d.body.classList.contains('pol-modal-open') &&
+     bodyView(d) === 'all' && w.location.hash === '#all/topic/tb' && d.getElementById('viewGovernment').classList.contains('active') && d.activeElement === d.getElementById('govSwitchAll'), `${bodyView(d)} ${w.location.hash} ${d.activeElement && d.activeElement.id}`);
+  ok('it is that one topic and nothing else: the topic chip pressed, and no search, status, place or checkbox left over from before',
+     pressed() === 'tb' && box.value === '' && d.getElementById('legStatus').value === '' && !d.getElementById('legPassing').checked && d.getElementById('legStateSelect').value === '' && d.getElementById('legReset').classList.contains('is-on'), `${pressed()} | ${box.value} | ${d.getElementById('legStatus').value}`);
+  ok('the tab shows the card\'s numbers: 2 bills and 1 key case, for all jurisdictions', tabTitle() === 'All jurisdictions · 2 bills' && /· 1 key case$/.test(listTitle('case')) && /· 0 enforcement actions$/.test(listTitle('enforcement')), `${tabTitle()} | ${listTitle('case')} | ${listTitle('enforcement')}`);
+  ok('the announcement says what is on screen', /Showing everything on Beta topic/.test(d.getElementById('legAnnounce').textContent), d.getElementById('legAnnounce').textContent);
+  // the address follows the chips: one topic is named, two or none is #all
+  const chip = id => d.querySelector(`#legTopicPills button[data-topic="${id}"]`), press = id => { chip(id).dispatchEvent(new w.MouseEvent('click', { bubbles: true })); };
+  press('ta'); ok('a second topic chip makes the address #all (an address names one topic at most)', w.location.hash === '#all' && pressed() === 'ta,tb', `${w.location.hash} ${pressed()}`);
+  press('ta'); ok('and back to one topic names it again', w.location.hash === '#all/topic/tb' && pressed() === 'tb', `${w.location.hash} ${pressed()}`);
+  press('all'); ok('All clears the topic and the address', w.location.hash === '#all' && pressed() === 'all', `${w.location.hash} ${pressed()}`);
+  press('ta'); click(w, d, 'govSwitchLegislation'); ok('another section\'s address is its own, whatever topic is chosen', w.location.hash === '#legislation');
+  click(w, d, 'govSwitchAll'); ok('coming back to All names the topic that is still chosen', w.location.hash === '#all/topic/ta' && pressed() === 'ta', w.location.hash);
+  click(w, d, 'legReset'); ok('Reset all puts the tab and its address back to how it opens', w.location.hash === '#legislation' && pressed() === 'all', `${w.location.hash} ${pressed()}`);
+
+  /* ── E. the address ──────────────────────────────────────────────────────────────────────────────────── */
+  for (const [hash, want, chips, label] of [[`#all/topic/${realTopics[0]}`, `#all/topic/${realTopics[0]}`, realTopics[0], 'a topic of the page'], ['#all/topic/nowhere', '#all', 'all', 'an id that is no topic is rewritten to #all, with no topic chosen'],
+                                           ['#all/topic/', '#all', 'all', 'a missing id is #all too'], ['#all', '#all', 'all', 'a plain #all names none']]) {
+    const r = load('index.html', hash);
+    await settle(10);
+    ok(`${hash}: ${label}: the All section is open, the address says what is on screen, and the chips are ${chips}`, bodyView(r.d) === 'all' && r.w.location.hash === want &&
+       [...r.d.querySelectorAll('#legTopicPills button[aria-pressed="true"]')].map(b => b.getAttribute('data-topic')).join() === chips && r.d.getElementById('govSwitchAll').getAttribute('aria-pressed') === 'true', `${bodyView(r.d)} ${r.w.location.hash}`);
+  }
+  const typed = load('index.html', '#all/topic/' + realTopics[0]);
+  await settle(10);
+  typed.w.location.hash = '#all'; await settle(5);
+  ok('typing #all while a topic is chosen clears the topic (the address would otherwise say All and show one topic)', [...typed.d.querySelectorAll('#legTopicPills button[aria-pressed="true"]')].map(b => b.getAttribute('data-topic')).join() === 'all' && typed.w.location.hash === '#all');
+  typed.w.location.hash = '#all/topic/' + realTopics[1]; await settle(5);
+  ok('and typing another topic\'s address moves to it', [...typed.d.querySelectorAll('#legTopicPills button[aria-pressed="true"]')].map(b => b.getAttribute('data-topic')).join() === realTopics[1] && typed.w.location.hash === '#all/topic/' + realTopics[1]);
+
+  /* ── F. every real card ──────────────────────────────────────────────────────────────────────────────── */
+  const real = load('index.html', '#policy');
+  await settle(5);
+  const dataBefore = JSON.stringify(real.w.eval('POLICY_DATA'));
+  const nums = text => ({ bills: +((/([\d,]+) bills?\b/.exec(text) || [])[1] || '0').replace(/,/g, ''), actions: +((/([\d,]+) enforcement actions?\b/.exec(text) || [])[1] || '0'), cases: +((/([\d,]+) key cases?\b/.exec(text) || [])[1] || '0') });
+  const snap = {}, again = {}, mism = [], strange = [];
+  const read = async (id, into, i) => { real.w.location.hash = '#policy/' + id; await settle(i === 0 ? 12 : 3); const g = gov(real.d); into[id] = g ? g.innerHTML : null; };
+  for (let i = 0; i < realCards.length; i++) await read(realCards[i], snap, i);
+  // leftovers in the tab must change nothing, and the cards are read again in the other order
+  click(real.w, real.d, 'viewGovernment'); await settle(3);
+  const rbox = real.d.getElementById('legSearch'); rbox.value = 'zzz'; rbox.dispatchEvent(new real.w.Event('input', { bubbles: true })); await wait(250);
+  click(real.w, real.d, 'viewPolicy');
+  for (let i = realCards.length - 1; i >= 0; i--) await read(realCards[i], again, 1);
+  ok(`every real card (${realCards.length}) has a section, and the same one each time: read in the other order, with a search left in the tab, nothing is different`, realCards.every(id => snap[id] && snap[id] === again[id]), realCards.filter(id => snap[id] !== again[id]).join());
+  ok('the cards\' own words are the same after every section has been worked out', JSON.stringify(real.w.eval('POLICY_DATA')) === dataBefore);
+  const areaOf = id => real.w.eval(`CATEGORY_MERGE_MAP[POLICY_DATA.find(p => p.id === '${id}').category]`);
+  const known = new Set(JSON.parse(real.w.eval('JSON.stringify(LEGISLATION_DATA.filter(b => !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active).map(b => b.source && b.source.url).concat(LEGISLATION_ACTIONS.map(a => a.url)))')));
+  for (const id of realCards) {
+    real.w.location.hash = '#policy/' + id; await settle(2);
+    const g = gov(real.d), lines = [...g.querySelectorAll('.pol-gov-topic')], rows = [...g.querySelectorAll('.pol-gov-item')];
+    const ids = lines.map(l => l.querySelector('a') ? l.querySelector('a').getAttribute('data-gov-topic') : null);
+    const said = flat(g).includes('No AI legislation tracked for this idea');
+    if (lines.length && !['labor-worker-rights', 'mitigating-harms'].includes(areaOf(id))) strange.push(`${id}: topics outside the areas`);
+    if (new Set(lines.map(l => l.textContent.split(':')[0])).size !== lines.length) strange.push(`${id}: a topic twice`);
+    if (said !== (!lines.length && !rows.length)) strange.push(`${id}: the "none" line and the rest disagree`);
+    // everything named is a bill the tab lists or an action in the list: its link is the page of one of them
+    rows.forEach(li => { const a = li.querySelector('a'); if (a && !known.has(a.getAttribute('href'))) strange.push(`${id}: names ${a.textContent}, which no list holds`); });
+    // every count is the tab's own: the link opens the tab on that topic with the very numbers the card quoted
+    for (let j = 0; j < lines.length; j++) {
+      const mine = nums(lines[j].textContent), link = lines[j].querySelector('a');
+      if (!link) { if (nums(lines[j].textContent).bills || mine.actions || mine.cases) strange.push(`${id}: a count with no link`); continue; }
+      link.dispatchEvent(new real.w.MouseEvent('click', { bubbles: true, cancelable: true }));
+      await settle(3);
+      const tab = { bills: nums(real.d.getElementById('legBillsScope').textContent).bills, actions: nums(((real.d.querySelector('#enfTitle-enforcement') || {}).textContent || '')).actions, cases: nums(((real.d.querySelector('#enfTitle-case') || {}).textContent || '')).cases };
+      if (JSON.stringify(mine) !== JSON.stringify(tab) || real.w.location.hash !== '#all/topic/' + ids[j]) mism.push(`${id}/${ids[j]}: card ${JSON.stringify(mine)} tab ${JSON.stringify(tab)} ${real.w.location.hash}`);
+      click(real.w, real.d, 'viewPolicy');
+      real.w.location.hash = '#policy/' + id; await settle(2);
+      lines.splice(0, lines.length, ...[...gov(real.d).querySelectorAll('.pol-gov-topic')]);
+    }
+  }
+  ok('on every real card, every count is the tab\'s own: the link opens All on that topic, with its address, and the title and the lists show the numbers the card quoted', !mism.length, mism.join(' || '));
+  ok('on every real card, nothing is out of order: topics only in the two areas that govern what AI may do, none twice, the "none" line only when nothing else is there, and everything named is a bill the tab lists or an action it holds', !strange.length, strange.join(' || '));
+  ok('no page errors in all of that (the fixture worlds name topics that are not real ones until their own are put in, which the console validator says: that is not an error here)', real.errors.length === 0 && W.errors.filter(e => !/data validation/.test(e)).length === 0 && lazy.errors.length === 0, real.errors[0] || W.errors[0] || lazy.errors[0]);
+};
+
 /* ── policy cards: text synced from a Google Doc ────────────────────────────────────────────────────────────
    The words of a card are written in its Google Doc and carried by tools/policy_docs.py into data/policy-text.js (generated, never
    hand-edited), which the page lays over the hand-kept POLICY_DATA (src/js/00-state.js). The fixtures are the pilot card's Word
@@ -3749,7 +4006,7 @@ const syncedTextTests = async () => {
   ok('References: a section of their own, listed as the Doc wrote them', same(refs, doc.references), firstDiff(refs, doc.references));
   ok('the References section comes after the card text and before the Last reviewed line',
      (() => { const secs = [...d.querySelectorAll('#polModalBody > *')]; const i = secs.indexOf(label(d, 'References').parentElement), land = secs.indexOf(label(d, 'Precedents & landscape').parentElement), rev = secs.findIndex(e => e.classList.contains('pol-modal-lastreviewed')); return i > land && (rev < 0 || i < rev); })());
-  const holders = [...d.querySelectorAll('#polModalBody .pol-modal-text, #polModalBody .pol-modal-list')];   // where a card's own words sit
+  const holders = [...d.querySelectorAll('#polModalBody .pol-modal-text, #polModalBody .pol-modal-list')].filter(h => !h.closest('.pol-modal-gov'));   // where a card's own words sit (the Government action section, since 2026-11-30, is the lists' words, not the Doc's)
   const anchors = holders.flatMap(h => [...h.querySelectorAll('a[href]')]);
   ok('every link in the Doc is a real link with its own address and text, in order', same(anchors.map(a => [a.textContent, a.getAttribute('href')]), doc.links),
      firstDiff(anchors.map(a => [a.textContent, a.getAttribute('href')]), doc.links));
@@ -3811,6 +4068,7 @@ const syncedTextTests = async () => {
   await legislationTests();
   await govBillsTests();
   await legislationLoadTests();
+  await policyGovTests();
   if (compareAddressTests) await compareAddressTests();   // the Compare checks that wait for the browser's Back or a typed address (set up in the Compare block)
   if (linksAddressTests) await linksAddressTests();   // the Links checks that wait for the browser's Back or a typed address (set up in the Links address block)
   await syncedTextTests();
