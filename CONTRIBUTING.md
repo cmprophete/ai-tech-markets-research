@@ -132,6 +132,11 @@ re-record to clear a red run.
 view nav is one delegated listener reading `data-view` attributes, and a typo
 there would leave every route green and every button dead.
 
+The data is not fixed: the Google Sheet decides which papers are published, and the facts and summaries follow, so
+the counts change overnight with no commit. A test must not assume one (the 171st paper, a paper with no summary, a
+page that reads "101 to 150"). Work it out from the page's own data, or shape the data for that one test with the
+`transform` option of `load` in `tests/dom.js`, as the paper-summaries block does.
+
 The Python tools have checks of their own, standard library only, no `npm`:
 
 ```sh
