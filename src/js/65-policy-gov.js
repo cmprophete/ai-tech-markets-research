@@ -15,15 +15,16 @@
      too loose for it: on the cards it put "Health care and insurance" on Unemployment Insurance Reform and on Wage Insurance, off the word "insurance". A card is about a topic only when BOTH hold. (1) The card is about it: a word of the
      topic is in the card's title or in the first sentence of its summary, which says what the card is. (2) It speaks of it where it speaks of AI: at least two different words of the topic are in the title and in the clauses of the summary and of
      the challenge (the card's own two paragraphs; a semicolon ends a clause, so a list is read one item at a time) that name AI (or an algorithm, automation, a frontier model), since the bills listed here are AI bills, and a card on wage insurance can say "workers" without being about the AI bills on work.
-     And the card has to be in an area whose cards govern what AI may do (POL_GOV_AREAS), as the words alone cannot tell a rule about AI at work from an income program for workers. The
+     Cards of every area may carry topics (POL_GOV_AREAS): the first build left out Economic Security and AI Governance, because the words alone cannot tell a rule about AI at work from an income program for workers, and the owner turned them on the same evening, 2026-11-30, once shown what that adds ("Hiring and work" on eight income and jobs cards, "Studies, task forces and funding" on Public AI Compute). The
      rule, and the measure it was tuned on (every card on the site, read by hand), are in docs/adr/0011-policy-cards-point-at-government-action.md.
      The bills (data/legislation-bills.js, the largest data file) are asked for through legWhenBills (60-legislation.js) when a card is opened: once, whoever asks first, since a card's counts and the bills it names both need them. */
   const POL_GOV_NONE = 'No AI legislation tracked for this idea.';
   const POL_GOV_NONE_TOPIC = 'No AI legislation tracked for this topic.';
   const POL_GOV_AI_ONLY = 'Our list covers bills about AI only, so a bill that does not name AI is not counted.';
-  // The areas of the Landscape whose cards govern what AI may do: Labor & Worker Rights and Mitigating Harms (keys of MERGED_POLICY_CATEGORIES). The bills here regulate conduct (hiring tools, bias, privacy, chatbots, safety),
-  // and a card about money (an income or benefits program in Economic Security; a tax, a fund, ownership or competition in AI Governance) is not about those bills, however many words it shares with them ("workers", "insurance", "jobs").
-  const POL_GOV_AREAS = ['labor-worker-rights', 'mitigating-harms'];
+  // The areas of the Landscape whose cards may carry topic lines (keys of MERGED_POLICY_CATEGORIES): all four since the owner turned on, on 2026-11-30, the two that were first left off, Economic Security and AI Governance. The bills here
+  // regulate conduct (hiring tools, bias, privacy, chatbots, safety), and a card about money (an income or benefits program, a tax, a fund, ownership or competition) can share words with them ("workers", "insurance", "jobs") without
+  // being about them: with the two areas off that could not happen, and with them on only the rule's two conditions stand in the way. Take an area's key out of this list to turn its cards' topic lines off again.
+  const POL_GOV_AREAS = ['economic-security', 'labor-worker-rights', 'ai-governance', 'mitigating-harms'];
   // What says a sentence is about AI: the words the page's own topics use for it (chatbots, frontier models) and the plain ones.
   const POL_GOV_AI = /\b(?:ai|artificial intelligence|algorithm\w*|automated|automation|machine learning|generative|chatbots?|frontier|foundation models?|language models?)\b/i;
   const POL_GOV_PROSE = ['summary', 'rationale', 'landscape', 'strengths', 'risks'];   // where a card names its bills: every paragraph the author wrote
@@ -50,7 +51,7 @@
   }
 
   /* The topics a card is about, the strongest first, and the page's own order among equals (see WHICH TOPICS above): [{ id, n }], n the number of different words of the topic that the card speaks of where it speaks of AI.
-     A card outside POL_GOV_AREAS has none. */
+     A card in an area that is not in POL_GOV_AREAS has none. */
   function polGovTopics(p) {
     if (POL_GOV_AREAS.indexOf(CATEGORY_MERGE_MAP[p.category]) < 0) return [];
     const title = polGovPlain(p.title), summary = polGovPlain(p.summary), challenge = polGovPlain(p.rationale);
