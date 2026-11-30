@@ -3759,8 +3759,8 @@ const policyGovTests = async () => {
         'New Jersey\u2019s A 32-hour week and S 3 percent are not bills, and Texas HB 9 and Texas HB 10 are bills the tab does not list. In Texas, H.B. 99 is nothing. See Co v. State, and the Missing Case. New Jersey’s guidance document, which says a good many things in one long clause, and its A 7 would help.',
       risks: ['Illinois’s HB 3773 may be repeated.'] }),
   ];
-  const world = async () => {
-    const r = load('index.html', '#policy', { transform: swap('LEGISLATION_ACTIONS', ACTIONS) });
+  const world = async (narrow) => {
+    const r = load('index.html', '#policy', { transform: narrow ? html => narrow(swap('LEGISLATION_ACTIONS', ACTIONS)(html)) : swap('LEGISLATION_ACTIONS', ACTIONS) });
     await settle(5);
     click(r.w, r.d, 'viewGovernment'); await settle(10);   // the real bills arrive
     r.w.eval(`LEGISLATION_TOPICS.length = 0; LEGISLATION_TOPICS.push(...${JSON.stringify(TOPICS)}); LEGISLATION_DATA.length = 0; LEGISLATION_DATA.push(...${JSON.stringify(BILLS)}); POLICY_DATA.push(...${JSON.stringify(CARDS)});`);
@@ -3785,7 +3785,17 @@ const policyGovTests = async () => {
   await open('fx-split');
   ok('a semicolon ends a clause, so the AI in one clause does not lend its sentence to the words of the next (a list of priorities is read one priority at a time)', labels(d).length === 0, govText(d));
   await open('fx-area');
-  ok('a card outside the areas that govern what AI may do (Labor & Worker Rights, Mitigating Harms) has no topic, whatever its words: an income program shares "workers", "insurance" and "jobs" with the bills without being about them', labels(d).length === 0 && govText(d) === 'Government action ' + NONE, govText(d));
+  ok('a card in an income area (Economic Security) is judged by the same rule as any other, since the owner turned those areas on (2026-11-30): the same words make the same topic, and only the rule\'s two conditions keep a card about money from taking a topic off a word it shares with the bills', JSON.stringify(labels(d)) === JSON.stringify(['Alpha topic']), govText(d));
+  // the knob: POL_GOV_AREAS lists the areas whose cards may carry topics, and taking one out turns its cards' topic lines off (the page's own declaration is narrowed here, as the docs say to do)
+  const narrowed = await world(html => {
+    const list = "const POL_GOV_AREAS = ['economic-security', ";
+    if (!html.includes(list)) throw new Error('the page no longer declares POL_GOV_AREAS as a list that starts with economic-security: the test cannot take that area out of it');
+    return html.replace(list, () => 'const POL_GOV_AREAS = [');
+  });
+  narrowed.w.location.hash = '#policy/fx-area'; await settle(3);
+  const offText = govText(narrowed.d), offCount = labels(narrowed.d).length;
+  narrowed.w.location.hash = '#policy/fx-ok'; await settle(3);
+  ok('take an area\'s key out of POL_GOV_AREAS and its cards\' topic lines are off again, and only its: the card in Economic Security says nothing is tracked for it, and the card in Mitigating Harms keeps its topic', offCount === 0 && offText === 'Government action ' + NONE && JSON.stringify(labels(narrowed.d)) === JSON.stringify(['Alpha topic']), `${offText} | ${labels(narrowed.d).join()}`);
   await open('fx-markup');
   ok('markup, entities, {{cite}} tokens and the ends of paragraphs are read as the text they make: the card is about the Alpha topic', JSON.stringify(labels(d)) === JSON.stringify(['Alpha topic']), govText(d));
   await open('fx-paras');
@@ -3908,14 +3918,12 @@ const policyGovTests = async () => {
   for (let i = realCards.length - 1; i >= 0; i--) await read(realCards[i], again, 1);
   ok(`every real card (${realCards.length}) has a section, and the same one each time: read in the other order, with a search left in the tab, nothing is different`, realCards.every(id => snap[id] && snap[id] === again[id]), realCards.filter(id => snap[id] !== again[id]).join());
   ok('the cards\' own words are the same after every section has been worked out', JSON.stringify(real.w.eval('POLICY_DATA')) === dataBefore);
-  const areaOf = id => real.w.eval(`CATEGORY_MERGE_MAP[POLICY_DATA.find(p => p.id === '${id}').category]`);
   const known = new Set(JSON.parse(real.w.eval('JSON.stringify(LEGISLATION_DATA.filter(b => !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active).map(b => b.source && b.source.url).concat(LEGISLATION_ACTIONS.map(a => a.url)))')));
   for (const id of realCards) {
     real.w.location.hash = '#policy/' + id; await settle(2);
     const g = gov(real.d), lines = [...g.querySelectorAll('.pol-gov-topic')], rows = [...g.querySelectorAll('.pol-gov-item')];
     const ids = lines.map(l => l.querySelector('a') ? l.querySelector('a').getAttribute('data-gov-topic') : null);
     const said = flat(g).includes('No AI legislation tracked for this idea');
-    if (lines.length && !['labor-worker-rights', 'mitigating-harms'].includes(areaOf(id))) strange.push(`${id}: topics outside the areas`);
     if (new Set(lines.map(l => l.textContent.split(':')[0])).size !== lines.length) strange.push(`${id}: a topic twice`);
     if (said !== (!lines.length && !rows.length)) strange.push(`${id}: the "none" line and the rest disagree`);
     // everything named is a bill the tab lists or an action in the list: its link is the page of one of them
@@ -3934,7 +3942,7 @@ const policyGovTests = async () => {
     }
   }
   ok('on every real card, every count is the tab\'s own: the link opens All on that topic, with its address, and the title and the lists show the numbers the card quoted', !mism.length, mism.join(' || '));
-  ok('on every real card, nothing is out of order: topics only in the two areas that govern what AI may do, none twice, the "none" line only when nothing else is there, and everything named is a bill the tab lists or an action it holds', !strange.length, strange.join(' || '));
+  ok('on every real card, nothing is out of order: no topic twice, the "none" line only when nothing else is there, and everything named is a bill the tab lists or an action it holds', !strange.length, strange.join(' || '));
   ok('no page errors in all of that (the fixture worlds name topics that are not real ones until their own are put in, which the console validator says: that is not an error here)', real.errors.length === 0 && W.errors.filter(e => !/data validation/.test(e)).length === 0 && lazy.errors.length === 0, real.errors[0] || W.errors[0] || lazy.errors[0]);
 };
 
