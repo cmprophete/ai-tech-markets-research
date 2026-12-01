@@ -414,18 +414,6 @@ const RESEARCH_DATA = [
       "Displacement concentrates among freelancers and small agencies while large platforms integrating AI tools capture productivity surplus as margin."
     ],
   },
-  { id: 24, date: "2026-01-21", added: "2026-04-30",
-    title: "The Big AI State: How the Trump Administration Is Shaping US Industrial Policy Toward 'Global Technological Dominance'",
-    source: "Brian J. Chen, Jai Vipra — Data & Society",
-    sourceUrl: "https://datasociety.net/library/the-big-ai-state/",
-    category: "policy", geography: "us",
-    keyFinding: "Contrary to deregulation rhetoric, the Trump administration is undertaking extraordinary levels of market intervention in AI, reducing financial risk for data center developers, opening foreign markets for U.S. AI infrastructure, and acquiring ownership stakes in critical AI supply chain companies.",
-    takeaways: [
-      "The emerging 'Big AI State' dedicates substantial public resources to AI investments spanning tech, fossil fuel, real estate, and asset management sectors, blurring public-private boundaries.",
-      "Government actions consistently prioritize political objectives and industry growth over worker welfare, community impacts, and environmental protections.",
-      "Addressing the concentration of power in AI infrastructure requires new public policy tools and stronger democratic oversight, reversing current policies is necessary but insufficient."
-    ],
-  },
   { id: 25, date: "2026-02-04", added: "2026-04-30",
     title: "(404) Job Not Found: How Government Can Help AI Education Deliver Real Benefits for Workers",
     source: "Serena Oduro, Anuli Akanegbu — Data & Society",
@@ -594,18 +582,6 @@ const RESEARCH_DATA = [
       "The toolkit provides model legislation and regulatory frameworks for state and local governments to require environmental impact disclosure, community benefit agreements, and water/energy use limits."
     ],
   },
-  { id: 49, date: "2026-01-15", added: "2026-04-30",
-    title: "Reframing Impact: AI Summit 2026",
-    source: "AI Now Institute, Aapti Institute, The Maybe",
-    sourceUrl: "https://ainowinstitute.org/publication/reframing-impact-ai-summit-2026",
-    category: "equity", geography: "intl",
-    keyFinding: "Key AI governance concepts risk being co-opted by industry; summit convened global advocates to inject accountability into AI governance discourse.",
-    takeaways: [
-      "Terms like 'responsible AI,' 'AI safety,' and 'impact assessment' have been progressively emptied of accountability content through industry adoption, the summit sought to reclaim and sharpen these concepts.",
-      "Global South advocates brought distinct perspectives on AI harms — including data extraction, labor exploitation in content moderation, and exclusion from governance processes — that are systematically underrepresented in dominant AI policy debates.",
-      "Effective AI governance requires centering the expertise and interests of affected communities, not just technical experts and corporate stakeholders; the summit modeled a more inclusive governance process."
-    ],
-  },
   { id: 50, date: "2025-11-11", added: "2026-04-30",
     title: "Fission for Algorithms",
     source: "Dr. Sofia Guerra, Dr. Heidy Khlaaf — AI Now Institute",
@@ -707,23 +683,12 @@ const RESEARCH_DATA = [
     source: "Daron Acemoglu — NBER Working Paper",
     sourceUrl: "https://www.nber.org/papers/w32487",
     category: "macro", geography: "intl",
+    foundational: true,
     keyFinding: "Task-level economic modeling projects AI's total factor productivity gains at under 0.53% over 10 years — far below the transformative claims driving current investment — and predicts AI will widen the gap between capital and labor income without countervailing policy.",
     takeaways: [
       "The trillion-dollar productivity projections underpinning current AI investment are inconsistent with task-level economic modeling: even optimistic assumptions yield less than 1% TFP growth over a decade, suggesting a significant valuation-to-reality gap.",
       "AI produces both a productivity effect and a displacement effect simultaneously, if displacement exceeds productivity gains in a sector, wages fall even as output rises, meaning aggregate growth statistics can mask deteriorating worker outcomes.",
       "Some AI-created tasks may have negative social value — manipulation, surveillance, engagement optimization — a dimension macroeconomic models systematically omit but that has direct implications for whether AI investment generates genuine public welfare."
-    ],
-  },
-  { id: 62, date: "2025-01-07", added: "2026-04-30",
-    title: "Future of Jobs Report 2025",
-    source: "World Economic Forum",
-    sourceUrl: "https://www.weforum.org/publications/the-future-of-jobs-report-2025/",
-    category: "macro", geography: "intl",
-    keyFinding: "By 2030 there will be 170 million new roles created and 92 million displaced, a net gain of 78 million jobs. However, the structural transition is highly unequal: displaced roles concentrate in clerical occupations while new roles cluster in technology fields with high entry barriers.",
-    takeaways: [
-      "86% of employers expect AI and information processing to transform their businesses by 2030, yet 39% of current job skills will be transformed or become outdated, a structural transition challenge that individual upskilling programs alone cannot address at the scale and speed required.",
-      "The skills gap is the primary barrier to workforce transformation: 63% of employers cite it as the key constraint, suggesting the binding limit on AI-driven growth is not technology availability but human capital investment and institutional capacity.",
-      "Care economy jobs — nursing, social work, personal care aides — are among the fastest-growing categories through 2030, indicating AI will shift labor demand toward human-intensive services while automating information-processing and administrative tasks."
     ],
   },
   { id: 63, date: "2025-10-07", added: "2026-04-30",
@@ -832,18 +797,6 @@ const RESEARCH_DATA = [
       "AI-generated content is accelerating the scale, speed, and sophistication of disinformation in ways that overwhelm voluntary moderation commitments, the same structural incentives that produced platform inaction on earlier disinformation crises remain fully intact.",
       "Self-regulation by dominant platforms is structurally incapable of addressing AI disinformation because the business models of these platforms are directly served by high-engagement content regardless of veracity.",
       "Effective regulation requires mandatory algorithmic transparency, interoperability requirements that reduce platform lock-in, and civil liability provisions that create genuine financial consequences for amplifying demonstrably false content."
-    ],
-  },
-  { id: 72, date: "2025-11-01", added: "2026-04-30",
-    title: "Artificial Intelligence and Competitive Dynamics in Downstream Markets",
-    source: "OECD Competition Committee",
-    sourceUrl: "https://www.oecd.org/en/publications/artificial-intelligence-and-competitive-dynamics-in-downstream-markets_ccf0624a-en/full-report.html",
-    category: "corporate", geography: "intl",
-    keyFinding: "The OECD finds that how AI affects competition in downstream markets depends heavily on context: it may make entry easier and support innovation, but larger firms may be better placed to absorb adoption costs, and AI may amplify concerns such as algorithmic collusion, ranking bias and personalized pricing.",
-    takeaways: [
-      "A divide in AI capability is emerging: larger firms and advanced economies are better placed to cover the up-front costs of adoption and fold AI into workflows, while SMEs often lack the know-how, infrastructure or complementary resources to use available tools, which may entrench incumbents and make markets harder to contest.",
-      "The concerns the note outlines include algorithmic collusion, unilateral conduct such as ranking bias, personalized pricing and bundling, vertical leveraging, and difficulty attributing liability when systems are opaque or autonomous. It treats these as likely concerns rather than observed conduct, since few antitrust cases are known.",
-      "The note suggests that a combination of tools may be needed, namely enforcement, advocacy (for example monitoring markets), regulation and cooperation, and calls for more empirical research on sector-specific impacts."
     ],
   },
   { id: 73, date: "2025-04-01", added: "2026-04-30",
@@ -1434,6 +1387,7 @@ const RESEARCH_DATA = [
     source: "Acemoglu & Restrepo — NBER",
     sourceUrl: "https://www.nber.org/chapters/c14027",
     category: "labor", geography: "us",
+    foundational: true,
     keyFinding: "Automation increases output per worker more than wages and reduces labor's share of national income even when countervailing productivity effects are present. The most powerful counterbalance is the creation of new labor-intensive tasks. Without it, automation consistently widens the capital-labor income gap regardless of aggregate productivity growth.",
     takeaways: [
       "The framework identifies two competing forces: a displacement effect (machines replace workers, reducing labor demand) and a productivity effect (cost savings boost demand for non-automated tasks), but finds automation increases output faster than wages in most scenarios, shrinking labor's income share.",
@@ -1447,6 +1401,7 @@ const RESEARCH_DATA = [
     source: "Autor & Thompson — NBER Working Paper",
     sourceUrl: "https://www.nber.org/papers/w33941",
     category: "labor", geography: "us",
+    foundational: true,
     keyFinding: "Automation produces structurally opposite wage and employment effects depending on whether it removes expert or routine tasks. Automating lower-skill (routine) tasks raises wages but reduces employment in affected occupations. Automating higher-skill (expert) tasks lowers wages but increases employment. This distinction is largely absent from standard displacement projections and requires fundamentally different policy responses.",
     takeaways: [
       "The conventional framing that automation eliminates jobs and reduces wages is only half correct: when automation removes routine sub-tasks, it raises the wage premium for remaining expert work while reducing headcount; when it removes expert judgment itself, it lowers wages while potentially expanding lower-complexity employment.",
@@ -1479,19 +1434,6 @@ const RESEARCH_DATA = [
       "WIOA's Dislocated Worker Program is the weaker of the two programs by effectiveness evidence: research shows moderate re-employment improvements but less success than other WIOA streams, with outcomes dependent on wraparound supports that are not standardized across state delivery systems.",
       "No federal program currently contains language or eligibility criteria specifically addressing automation-driven displacement, AI-displaced workers must qualify as 'dislocated workers' under general criteria designed for trade and industry decline, a mismatch that will produce significant eligibility gaps as AI-driven transitions accelerate.",
       "Key unresolved policy design questions: how to define automation-displaced workers, whether income support or retraining should be prioritized under different labor market conditions, and what initial funding (~$700M annually) is required with built-in flexibility to scale."
-    ],
-  },
-  { id: 144, date: "2025-03-04", added: "2026-05-08",
-    title: "Trump's Rollback of AI Guardrails Leaves US Workers 'At Real Risk'",
-    source: "The Guardian",
-    sourceUrl: "https://www.theguardian.com/us-news/2025/mar/04/trump-ai-labor-protections",
-    category: "policy", geography: "us",
-    keyFinding: "Executive Order 14179 (January 23, 2025) rescinded Biden-era AI labor protections, removing Department of Labor directives requiring responsible AI workplace deployment. The EEOC simultaneously removed AI-specific hiring discrimination guidance, eliminating the federal framework translating civil rights and worker protection law into AI deployment requirements.",
-    takeaways: [
-      "The rollback eliminates the operational bridge between existing anti-discrimination statutes and AI deployment: without DOL guidance and EEOC technical standards, employers have no federal-level obligation to assess whether AI hiring, surveillance, or management tools comply with Title VII, ADA, or ADEA.",
-      "Labor experts characterize the primary risk not as future displacement but as present-day job quality degradation: AI is already being used to intensify surveillance in warehouses, deny healthcare claims, and algorithmically manage gig workers, and the removal of federal guardrails eliminates the most direct oversight mechanism for these active harms.",
-      "The DOL's notation that its 'AI & Inclusive Hiring Framework' and 'Artificial Intelligence Best Practices' guidance 'may now be outdated' creates a compliance vacuum: employers who built AI policies on this guidance have no federal replacement framework, and enforcement agencies have diminished guidance for evaluating worker complaints.",
-      "State-level AI labor protections take on heightened importance in the absence of federal standards, but most states still lack comprehensive worker-facing AI governance, creating a fragmented protection landscape with significant geographic inequality in worker rights."
     ],
   },
   { id: 147, date: "2025-09-01", added: "2026-05-08",
@@ -1576,20 +1518,6 @@ const RESEARCH_DATA = [
       "Effective antitrust remedies require calibration to the specific market dynamics, data access, fresh indexing requirements, and flexible licensing terms address the actual competitive bottleneck; headline conduct restrictions address the appearance of action without changing the structural conditions that produced the monopoly."
     ],
     highlight: { stat: "40%", text: "syndication cap proposed in Google antitrust remedies as a supply-side path to competition that injunctions cannot deliver.", themeId: "macro-risk" },
-  },
-  { id: 161, date: "2026-05-05", added: "2026-05-11",
-    title: "AI Efficiency Can Undermine Accountability Even With Humans in the Loop",
-    source: "Nicolas Spatola — Tech Policy Press",
-    sourceUrl: "https://www.techpolicy.press/ai-efficiency-can-undermine-accountability-even-with-humans-in-the-loop/",
-    category: "policy", geography: "us",
-    evidence: "commentary",
-    keyFinding: "Research shows 'human in the loop' safeguards do not guarantee meaningful oversight. AI assistance cognitively reshapes how decision-makers evaluate their own judgment, efficiency-driven systems generate increasing reliance over time that reduces error detection capacity, and high-pressure productivity environments produce routinized acceptance rather than deliberative scrutiny. This makes automation bias a structural design problem requiring workflow redesign, not an individual cognitive failure.",
-    takeaways: [
-      "The cognitive reshaping finding is the most consequential: external AI assistance does not merely supplement existing decision processes, it fundamentally alters how decision-makers perceive and evaluate their own judgments. Human review of AI recommendations is not equivalent to independent human judgment; it is a cognitively distinct activity susceptible to systematic deference.",
-      "Efficiency-driven systems compound the problem over time: as speed is prioritized, reliance on AI recommendations increases progressively, and as reliance deepens, the ability to detect AI errors decreases. The productivity gains justifying AI in high-stakes contexts are the same dynamics eroding the oversight those contexts require.",
-      "High-pressure environments convert formal override rights into functionally empty permissions: in contexts with productivity targets and time pressure, decision-makers routinize AI acceptance as the path of least resistance, making 'human in the loop' a compliance label rather than a meaningful check.",
-      "Institutions and regulators should design workflows that realistically support active scrutiny — testing for error detection capability after deployment, not just at procurement — and treat override rights as operationally meaningful only when organizational conditions for genuine deliberation actually exist."
-    ],
   },
   { id: 163, date: "2026-04-26", added: "2026-05-11",
     title: "Democratic Governance of AI Is the Real Solution",
@@ -1732,20 +1660,6 @@ const RESEARCH_DATA = [
       "Adjustment programs cannot serve as the sole policy response, they must complement pre-displacement prevention through augmentation-focused AI development, collective bargaining rights, universal safety nets, and tax policy discouraging automation; framing worker support exclusively as an adjustment problem implicitly accepts displacement as inevitable and shifts responsibility from policy choices onto the workers experiencing their consequences."
     ],
   },
-  { id: 202, date: "2026-04-08", added: "2026-05-22",
-    title: "The Looming Legislative and Labor Push Against Artificial Intelligence",
-    source: "Paul J. Zech — Felhaber Larson",
-    sourceUrl: "https://www.felhaber.com/the-looming-legislative-and-labor-push-against-artificial-intelligence/",
-    category: "workers", geography: "us",
-    evidence: "analysis",
-    keyFinding: "AI's rapid workplace expansion is generating significant and underappreciated legal and labor relations risk for employers. Unions are securing enforceable AI restrictions through collective bargaining (ILA prohibitions on automated technologies, Las Vegas culinary mandatory-bargaining requirements), and state legislatures are advancing private-right-of-action AI employment frameworks (Minnesota SF 4689, $2,500/day damages). Employers face potential NLRA unfair labor practice exposure for AI deployment without union consultation, even before NLRB threshold guidance is settled.",
-    takeaways: [
-      "Union contract precedents are establishing enforceable AI limits now, before legislation: ILA agreements prohibit certain automated technologies outright; Las Vegas culinary union agreements require mandatory bargaining before introducing AI tools, creating replicable contractual frameworks that other unions can demand and that impose practical constraints ahead of any statutory requirement.",
-      "Minnesota Senate File 4689 represents the direction of travel in state AI employment legislation: requiring advance employee notice, consent, recordkeeping, disclosure of AI involvement in adverse employment decisions, appeal rights, and a private right of action with damages up to $2,500 per violation per day, a framework that would create significant employer liability for non-compliant deployment.",
-      "NLRA bargaining obligations for AI deployment are legally uncertain at the threshold level but already clear downstream: even without NLRB guidance on whether AI adoption itself requires bargaining, the downstream effects on terms and conditions of employment clearly do, meaning employers who deploy AI without union consultation face unfair labor practice exposure regardless of how the threshold question resolves.",
-      "Practical risk management requires acting now: employers should inventory AI tools across the full employment lifecycle, develop proactive union engagement strategies before bargaining demands arrive, monitor state legislative calendars, and document good-faith compliance efforts, because the legal uncertainty is more likely to resolve toward greater obligation than less."
-    ],
-  },
   { id: 203, date: "2025-05-16", added: "2026-05-22",
     title: "AI Labor Displacement and the Limits of Worker Retraining",
     source: "Julian Jacobs — Brookings Institution",
@@ -1758,20 +1672,6 @@ const RESEARCH_DATA = [
       "Three structural barriers compound the training design problem: (1) insufficient job availability — technological advancement may reduce skilled middle-wage openings faster than workers can retrain, with displaced workers often landing in lower-paying service positions empirically; (2) participation barriers — displaced workers disproportionately face poverty, caregiving, housing instability, and health challenges that prevent meaningful engagement; (3) demand unpredictability — it is genuinely difficult to identify which occupations will survive automation.",
       "AI-specific limitations further complicate retraining design: existing displacement evidence is limited to early industrial robotics data and small experimental LLM deployments, meaning programs must be designed under genuine uncertainty about which skills will retain value as AI capability evolves.",
       "Policy recommendations: avoid assuming retraining is the answer; design for multiple displacement scenarios; fund randomized experiments specifically targeting technology-displaced workers; and reconceptualize the employment-benefits relationship, potentially exploring non-employment forms of social contribution as bases for government support rather than treating paid employment as the only legitimate activity retraining should target."
-    ],
-  },
-  { id: 204, date: "2026-05-12", added: "2026-05-22",
-    title: "Patchwork AI Hiring Laws Create Rising Compliance Risks for Employers",
-    source: "Andrew J. Adams — DarrowEverett LLP",
-    sourceUrl: "https://darroweverett.com/ai-hiring-workforce-management-2026-legal-analysis-updates/",
-    category: "hiring", geography: "us",
-    evidence: "analysis",
-    keyFinding: "The absence of federal AI employment legislation has produced a fragmented, rapidly expanding patchwork of state and local regulations. These include Illinois HB 3773 (effective January 2026, private right of action), the Colorado AI Act (algorithmic impact assessments, stayed pending litigation), and NYC Local Law 144 (mandatory third-party bias audits since July 2023). This creates escalating compliance risk for multi-state employers, with Mobley v. Workday testing whether AI vendors can be held directly liable for discriminatory outputs.",
-    takeaways: [
-      "The compliance fragmentation is the structural problem: three leading jurisdictions have three different frameworks — Illinois requires candidate notice and creates a private right of action; Colorado mandates annual algorithmic impact assessments and AG notification (stayed by constitutional litigation brought by xAI); NYC mandates pre-deployment third-party bias audits with public results and ten-day candidate notice — meaning multi-state employers must simultaneously satisfy incompatible requirements with no federal floor.",
-      "Mobley v. Workday is the most consequential pending litigation: it tests whether AI vendors can be held directly liable for discriminatory hiring outputs, a ruling that would fundamentally restructure employer-vendor risk allocation and potentially expose software companies to civil rights liability they currently disclaim through contract terms.",
-      "AI-generated hiring reports may trigger Fair Credit Reporting Act obligations, a federal hook creating liability under existing law without waiting for new AI-specific legislation, and that most employers deploying algorithmic screening tools have not yet analyzed.",
-      "Minimum compliance posture requires: inventorying all algorithmic tools across the full hiring lifecycle; conducting bias audits meeting the most stringent applicable state standard; implementing notice and consent protocols; negotiating vendor contracts with robust indemnification provisions; and establishing cross-functional AI governance committees, because the legal exposure is present now, not contingent on future regulation."
     ],
   },
   { id: 206, date: "2026-04-28", added: "2026-05-22",
@@ -1801,20 +1701,6 @@ const RESEARCH_DATA = [
       "The 'Recovered Wealth' frame addresses how wage suppression compounds across generations: Millennials are projected to lose $700,000 and Gen Z approximately $900,000 in lifetime wages and wealth relative to what equitable growth would have delivered.",
       "Research cited shows Americans reject cash assistance framed as response to automation obsolescence but accept it when presented as recognition of underpayment, making the narrative architecture of GI programs as consequential as their design.",
       "Historical precedent — particularly Social Security, framed as earned benefit — demonstrates that programs built on meritocratic deservingness language prove far more politically durable than those presented as needs-based assistance."
-    ],
-  },
-  { id: 211, date: "2025-06-01", added: "2026-06-04",
-    title: "Guaranteed Income: A Policy Landscape Review of 105 Programs in the United States",
-    source: "Sarina Rodriguez et al. — Basic Income Studies",
-    sourceUrl: "https://gicp.info/wp-content/uploads/sites/164/2024_Brinkley_Basic-Income.pdf",
-    category: "policy", geography: "us",
-    evidence: "peer-reviewed",
-    keyFinding: "This peer-reviewed landscape review assembles and systematically analyzes 105 guaranteed income programs across the United States, covering more than 40,000 beneficiaries. It documents that just over half use income-based eligibility, 84% incorporate place-based eligibility criteria, and 28 programs are based in California. A significant tension exists between the community development framing used in program outreach and the economic or public health frameworks used for funding and evaluation.",
-    takeaways: [
-      "The framing-measurement mismatch — programs presented to communities in asset-building, empowerment language but evaluated through economic or public health outcome frameworks — may have structural implications for program sustainability and the alignment of lived experience with official accountability metrics.",
-      "California's outsized role (28 of 105 programs) and the prevalence of county-level programs (16) reflect a pattern of subnational policy innovation filling gaps left by federal inaction on guaranteed income.",
-      "The landscape reveals high heterogeneity in benefit levels, duration, and conditionality across programs, 'guaranteed income' encompasses a wide range of designs rather than a single model, making cross-program comparison methodologically challenging.",
-      "The inventory establishes a baseline for identifying gaps, redundancies, and opportunities for more rigorous comparative research, the field currently lacks standardized outcome measurement that would allow genuine learning across the 105+ programs operating simultaneously."
     ],
   },
   { id: 219, date: "2025-01-01", added: "2026-06-08",
@@ -1941,6 +1827,7 @@ const RESEARCH_DATA = [
     source: "Daron Acemoglu & Pascal Restrepo — Journal of Economic Perspectives",
     sourceUrl: "https://www.aeaweb.org/articles?id=10.1257/jep.33.2.3",
     category: "labor", geography: "us",
+    foundational: true,
     keyFinding: "A task-content framework decomposes automation into displacement effects (capital replacing labor in specific tasks, always reducing the labor share) and reinstatement effects (creation of new tasks where labor has comparative advantage, always raising the labor share). An empirical decomposition attributes slower U.S. employment growth over three decades to an accelerated displacement effect, especially in manufacturing, a weaker reinstatement effect, and slower overall productivity growth than in previous decades.",
     takeaways: [
       "The task-content framework formalizes the long-running debate over automation by separating two effects that move the labor share in opposite directions. Displacement always lowers it, reinstatement always raises it.",
@@ -2039,19 +1926,6 @@ const RESEARCH_DATA = [
       "The report offers European policymakers a framework and near-term priorities for channeling AI toward measurable public value."
     ],
   },
-  { id: 243, date: "2026-06-30", added: "2026-07-06",
-    title: "New Jersey A3481: Revises Homelessness Prevention Program, Establishes Eviction Filing Fee",
-    source: "New Jersey Legislature",
-    sourceUrl: "https://njleg.state.nj.us/bill-search/2026/A3481",
-    category: "policy", geography: "us",
-    evidence: "official",
-    keyFinding: "New Jersey A3481 revises the state's Homelessness Prevention Program by codifying eviction-prevention services in statute and establishing a new $75 landlord filing fee for eviction actions to fund those services. The bill passed the Assembly 55-19-4 and was engrossed June 30, 2026. It exempts small landlords (three units or fewer) and prohibits passing the fee to tenants. This bill addresses housing stability as a safety-net policy; it does not directly regulate AI.",
-    takeaways: [
-      "The $75 eviction filing fee funds an Office of Eviction Prevention to support resource navigators, relocation and rapid rehousing assistance, social services, rental assistance, and legal services for tenants facing displacement.",
-      "Small landlords with three or fewer units are exempt from the new fee, and the bill explicitly prohibits passing the cost to tenants — targeting the measure at larger-scale eviction filers.",
-      "New Jersey A3481 reflects state-level legislative movement on housing stability as a safety-net measure, a policy category directly relevant to economic displacement from workforce transitions including AI-driven ones."
-    ],
-  },
   { id: 244, date: "2026-06-01", added: "2026-07-06",
     title: "Tracking AI-Related Job Loss Using Unemployment Insurance Claims Data in California",
     source: "Hyman, von Wachter, Herrera, Moghadam, Morris, Motghare & Segal — California Policy Lab",
@@ -2066,31 +1940,6 @@ const RESEARCH_DATA = [
       "Validation analysis of six announced AI-driven mass layoffs (March 2024 to April 2025) found clear UI claim spikes at layoff dates with disproportionately high-AI-exposure workers among claimants — confirming the tracker is sensitive enough to detect AI-driven job loss when it occurs, even if aggregate effects remain below detection threshold."
     ],
   },
-  { id: 245, date: "2026-06-25", added: "2026-07-06",
-    title: "Prompt Governance? On Governing Technologies Governed by Natural Language",
-    source: "Anna Neumann, Holli Sargeant & Jatinder Singh — ACM FAccT",
-    sourceUrl: "https://dl.acm.org/doi/10.1145/3805689.3806763",
-    category: "policy", geography: "intl",
-    evidence: "peer-reviewed",
-    keyFinding: "This FAccT 2026 paper examines how AI systems are increasingly governed through natural language instructions — principally system prompts — and argues that prompt-mediated control creates governance challenges distinct from those addressed by training-time or code-based regulatory frameworks. Existing governance regimes do not adequately address transparency, accountability, and legitimacy questions that arise when behavioral constraints are expressed in natural language rather than technical architecture.",
-    takeaways: [
-      "System prompts function as a de facto governance layer for large language models and AI agents — setting behavioral constraints and defining permissible outputs — but they are invisible to users and largely unaddressed by existing regulatory frameworks designed for technical systems.",
-      "Natural language governance creates novel accountability gaps: prompts can be modified without altering underlying model architecture, meaning behavioral changes can occur without the transparency requirements or audit trails that attach to training or code-level interventions.",
-      "The authors document misalignments between technical evidence and policymaker assumptions, cautioning against treating system prompts as stable, interpretable control mechanisms and urging scrutiny before relying on prompt-based governance."
-    ],
-  },
-  { id: 251, date: "2022-05-26", added: "2026-07-07",
-    title: "Consumer Financial Protection Circular 2022-03: Adverse Action Notification Requirements in Connection with Credit Decisions Based on Complex Algorithms",
-    source: "Consumer Financial Protection Bureau",
-    sourceUrl: "https://www.consumerfinance.gov/compliance/circulars/circular-2022-03-adverse-action-notification-requirements-in-connection-with-credit-decisions-based-on-complex-algorithms/",
-    category: "policy", geography: "us",
-    keyFinding: "The circular holds that the Equal Credit Opportunity Act and Regulation B require creditors to provide specific, accurate reasons when taking adverse action, even when decisions rest on complex algorithmic models. Model opacity is explicitly rejected as a defense: a creditor that cannot explain its algorithm's decisions may not use it.",
-    takeaways: [
-      "Establishes that existing consumer protection law already reaches algorithmic decision systems without new legislation, a template regulators can extend to hiring and tenant screening.",
-      "Shifts the burden onto adopters: institutions must select models whose decisions can be explained, effectively barring unexplainable credit models from use.",
-      "Cited across agencies as precedent for applying adverse-action logic to artificial intelligence systems in housing and employment contexts."
-    ],
-  },
   { id: 252, date: "2023-01-26", added: "2026-07-07",
     title: "Artificial Intelligence Risk Management Framework (AI RMF 1.0)",
     source: "National Institute of Standards and Technology",
@@ -2103,18 +1952,6 @@ const RESEARCH_DATA = [
       "Voluntariness is the limitation: absent regulation or procurement requirements, adoption is self-selected and unverified."
     ],
   },
-  { id: 262, date: "2026-04-06", added: "2026-07-08",
-    title: "OpenAI's Vision for the AI Economy: Public Wealth Funds, Robot Taxes, and a Four-Day Workweek",
-    source: "Rebecca Bellan — TechCrunch",
-    sourceUrl: "https://techcrunch.com/2026/04/06/openais-vision-for-the-ai-economy-public-wealth-funds-robot-taxes-and-a-four-day-work-week/",
-    category: "macro", geography: "us",
-    keyFinding: "Reports OpenAI's policy proposals for the 'intelligence age': shifting taxation from labor toward capital (a robot-tax concept), a public wealth fund giving citizens stakes in artificial-intelligence gains, subsidized four-day workweeks, and expanded safety nets. OpenAI warns that profit shifts driven by artificial intelligence could hollow out the payroll-tax base that funds Social Security and Medicaid.",
-    takeaways: [
-      "An artificial-intelligence lab publicly endorsing public wealth funds and capital taxation marks industry convergence with proposals long confined to policy circles.",
-      "The payroll-tax warning gives fiscal urgency to delinking safety-net financing from wages.",
-      "News coverage of the company's proposals; consult the primary document before citing specifics."
-    ],
-  },
   { id: 263, date: "2019-02-01", added: "2026-07-08",
     title: "Explainer: Algorithmic Management in the Workplace",
     source: "Alexandra Mateescu & Aiha Nguyen — Data & Society",
@@ -2125,30 +1962,6 @@ const RESEARCH_DATA = [
       "The foundational definition that most subsequent algorithmic-management research and regulation builds on.",
       "Framing the harms as structural rather than incidental anticipates the due-process remedies now appearing in law, including deactivation-rights ordinances.",
       "Documents the spread of platform-style management into conventional employment, a pattern later quantified by workplace-surveillance research."
-    ],
-  },
-  { id: 264, date: "2025-01-01", added: "2026-07-08",
-    title: "App-Based Worker Deactivation Rights Ordinance",
-    source: "City of Seattle Office of Labor Standards",
-    sourceUrl: "https://www.seattle.gov/laborstandards/ordinances/app-based-worker-ordinances/app-based-worker-deactivation-rights-ordinance",
-    category: "policy", geography: "us",
-    keyFinding: "The first United States law giving app-based workers due process against deactivation, effective January 2025. Covered network companies must publish deactivation policies reasonably related to safe and efficient operations, give 14 days' written notice citing the specific violation with access to substantiating records, provide a reconsideration process, and report data to the Office of Labor Standards. Deactivations cannot rest solely on aggregate customer ratings or background checks absent egregious misconduct.",
-    takeaways: [
-      "Converts deactivation from an unreviewable platform decision into a noticed, evidenced, and appealable process: due process as a labor standard.",
-      "The aggregate-ratings prohibition directly regulates algorithmic management; a score alone can no longer end platform employment.",
-      "Enforcement through a city labor-standards office demonstrates municipal capacity to regulate platform work absent federal action."
-    ],
-  },
-  { id: 265, date: "2026-10-29", added: "2026-07-08",
-    title: "Uber Technologies, Inc. v. City of Seattle",
-    source: "U.S. Court of Appeals for the Ninth Circuit",
-    sourceUrl: "https://cdn.ca9.uscourts.gov/datastore/opinions/2026/10/29/25-228.pdf",
-    category: "policy", geography: "us",
-    keyFinding: "A divided Ninth Circuit panel affirmed the denial of a preliminary injunction against Seattle's App-Based Worker Deactivation Rights Ordinance, which requires app-based companies to tell workers their deactivation policy in writing and to keep it reasonably related to safe and efficient operations. Uber, Portier, and intervenor Instacart argued that the ordinance compels speech under the First Amendment. In an amended opinion that replaced its March 2026 decision, the panel assumed without deciding that the ordinance regulates speech, held that any such speech is commercial and survives the lower level of scrutiny, and found the ordinance not unconstitutionally vague. One judge dissented in part.",
-    takeaways: [
-      "The court rejected the compelled-speech challenge to a disclosure-style labor rule. It treated the notice requirement as commercial speech and found it meets the Zauderer test: reasonably related to keeping workers informed, not about a controversial issue, and not unduly burdensome.",
-      "The panel changed its reasoning. The withdrawn March opinion held the ordinance regulates conduct, not speech; the amended opinion only assumes it regulates speech. Judge Bennett's partial dissent says the ordinance does compel speech and would send the case back for review under intermediate scrutiny.",
-      "This is a preliminary-injunction ruling, not a final judgment: the panel held only that the plaintiffs are unlikely to succeed on the merits, and the order allows further rehearing petitions. The compelled-speech question is not settled for other jurisdictions."
     ],
   },
   { id: 266, date: "2026-07-10", added: "2026-07-16",
@@ -2388,20 +2201,6 @@ const RESEARCH_DATA = [
       "Drivers described personalized, opaque pay levers such as surges and quests as gambling and trickery, and the article argues the harms extend beyond low wages to unpredictable and unequal pay that may undermine collective organizing.",
       "The article cites a Rideshare Drivers United and National Equity Atlas study of 55 drivers finding earnings averaging $6.20 per hour after expenses and lost benefits, while Proposition 22 guarantees 120 percent of the minimum wage only for engaged time.",
       "The article argues that data-transparency approaches and data collectives cannot by themselves address these harms, proposes a ban given the practice's potential to spread beyond gig work, and says the ban's exact limits remain open."
-    ],
-  },
-  { id: 312, date: "2017-06-12", added: "2026-11-16",
-    title: "Attention Is All You Need",
-    source: "Ashish Vaswani et al. — NIPS 2017",
-    sourceUrl: "https://arxiv.org/abs/1706.03762",
-    category: "macro", geography: "intl",
-    evidence: "peer-reviewed",
-    foundational: true,
-    keyFinding: "This paper proposes the Transformer, a network architecture for tasks such as machine translation that uses attention mechanisms alone, with no recurrence or convolutions. It reports 28.4 BLEU on WMT 2014 English-to-German, over 2 BLEU above the best previous results including ensembles, and a single-model state-of-the-art 41.8 BLEU on English-to-French after 3.5 days on eight GPUs, a small fraction of the training costs of the best models in the literature.",
-    takeaways: [
-      "Recurrent models compute step by step along the sequence, which the authors say precludes parallelization within training examples, whereas one self-attention layer connects all positions with a constant number of sequential operations.",
-      "The authors also applied the model to English constituency parsing, where a 4-layer Transformer trained on about 40K Wall Street Journal sentences scored 91.3 F1, and 92.7 F1 in a semi-supervised setting, despite little task-specific tuning.",
-      "The authors note that self-attention layers are faster than recurrent layers when sequence length is smaller than representation dimensionality, and they plan to investigate restricted local attention for large inputs such as images, audio and video."
     ],
   },
   { id: 316, date: "2026-11-12", added: "2026-11-16",
