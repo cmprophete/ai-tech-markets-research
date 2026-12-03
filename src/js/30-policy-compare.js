@@ -99,7 +99,7 @@
 
   // Every policy in the menus, under its area, in the order the All view lists them.
   function polCmpOptions() {
-    return Object.entries(MERGED_POLICY_CATEGORIES).map(([areaId, label]) => {
+    return policyAreasInOrder().map(([areaId, label]) => {
       const items = POLICY_DATA.filter(p => (policyAreaOf(p) || {}).id === areaId).sort((x, y) => x.title.localeCompare(y.title));
       return items.length ? `<optgroup label="${escapeHTML(label)}">${items.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.title)}</option>`).join('')}</optgroup>` : '';
     }).join('');
