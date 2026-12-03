@@ -3259,7 +3259,7 @@
   }
 
   // The policy area a card sits under on the Map: its category's merged row, one of the four MERGED_POLICY_CATEGORIES
-  // (Economic Security, Labor & Worker Rights, AI Governance, Mitigating Harms). The dialog header and "Copy as draft"
+  // (Economic Security, Labor & Worker Rights, AI Market Shaping, Mitigating Harms). The dialog header and "Copy as draft"
   // both name it and both ask here, so neither can disagree with the Map. Null when the category maps to no row
   // (validateData reports that).
   function policyAreaOf(p) {
@@ -6005,13 +6005,13 @@
      too loose for it: on the cards it put "Health care and insurance" on Unemployment Insurance Reform and on Wage Insurance, off the word "insurance". A card is about a topic only when BOTH hold. (1) The card is about it: a word of the
      topic is in the card's title or in the first sentence of its summary, which says what the card is. (2) It speaks of it where it speaks of AI: at least two different words of the topic are in the title and in the clauses of the summary and of
      the challenge (the card's own two paragraphs; a semicolon ends a clause, so a list is read one item at a time) that name AI (or an algorithm, automation, a frontier model), since the bills listed here are AI bills, and a card on wage insurance can say "workers" without being about the AI bills on work.
-     Cards of every area may carry topics (POL_GOV_AREAS): the first build left out Economic Security and AI Governance, because the words alone cannot tell a rule about AI at work from an income program for workers, and the owner turned them on the same evening, 2026-11-30, once shown what that adds ("Hiring and work" on eight income and jobs cards, "Studies, task forces and funding" on Public AI Compute). The
+     Cards of every area may carry topics (POL_GOV_AREAS): the first build left out Economic Security and AI Market Shaping, because the words alone cannot tell a rule about AI at work from an income program for workers, and the owner turned them on the same evening, 2026-11-30, once shown what that adds ("Hiring and work" on eight income and jobs cards, "Studies, task forces and funding" on Public AI Compute). The
      rule, and the measure it was tuned on (every card on the site, read by hand), are in docs/adr/0011-policy-cards-point-at-government-action.md.
      The bills (data/legislation-bills.js, the largest data file) are asked for through legWhenBills (60-legislation.js) when a card is opened: once, whoever asks first, since a card's counts and the bills it names both need them. */
   const POL_GOV_NONE = 'No AI legislation tracked for this idea.';
   const POL_GOV_NONE_TOPIC = 'No AI legislation tracked for this topic.';
   const POL_GOV_AI_ONLY = 'Our list covers bills about AI only, so a bill that does not name AI is not counted.';
-  // The areas of the Landscape whose cards may carry topic lines (keys of MERGED_POLICY_CATEGORIES): all four since the owner turned on, on 2026-11-30, the two that were first left off, Economic Security and AI Governance. The bills here
+  // The areas of the Landscape whose cards may carry topic lines (keys of MERGED_POLICY_CATEGORIES): all four since the owner turned on, on 2026-11-30, the two that were first left off, Economic Security and AI Market Shaping. The bills here
   // regulate conduct (hiring tools, bias, privacy, chatbots, safety), and a card about money (an income or benefits program, a tax, a fund, ownership or competition) can share words with them ("workers", "insurance", "jobs") without
   // being about them: with the two areas off that could not happen, and with them on only the rule's two conditions stand in the way. Take an area's key out of this list to turn its cards' topic lines off again.
   const POL_GOV_AREAS = ['economic-security', 'labor-worker-rights', 'ai-governance', 'mitigating-harms'];
@@ -6570,6 +6570,10 @@
     });
     (typeof POLICY_SOURCES !== 'undefined' ? POLICY_SOURCES : []).forEach(s => ids.add(String(s.id)));
     const polIds = new Set(POLICY_DATA.map(p => p.id));
+    // A card the Sheet has archived is out of POLICY_DATA on purpose (00-state.js), and a {{pol:}} token that names one is printed as plain text
+    // (injectPolicyLinks), so such a token is expected, not a mistake: only an id that is no card at all is one. `tools/policy_map.py check`
+    // refuses an archived id that is no card, so a typo cannot hide behind this.
+    const archivedPolIds = new Set((typeof POLICY_MAP !== 'undefined' && POLICY_MAP && Array.isArray(POLICY_MAP.archived)) ? POLICY_MAP.archived : []);
     POLICY_DATA.forEach(p => {
       if (!POLICY_CATEGORIES[p.category]) problems.push(`policy ${p.id}: unknown category "${p.category}"`);
       // A base category with no CATEGORY_MERGE_MAP entry drops its policies
@@ -6591,7 +6595,7 @@
         if (!ids.has(m[1])) note(m[1], `${label}: cite token ${m[1]}`);
       }
       for (const m of s.matchAll(/\{\{pol:([a-z0-9-]+)\|/g)) {
-        if (!polIds.has(m[1])) problems.push(`${label}: policy cross-reference "${m[1]}" resolves to no policy`);
+        if (!polIds.has(m[1]) && !archivedPolIds.has(m[1])) problems.push(`${label}: policy cross-reference "${m[1]}" resolves to no policy`);
       }
     };
     // Paper summaries (the pilot, data/paper-summaries.js): shape and house rules
