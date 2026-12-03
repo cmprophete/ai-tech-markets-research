@@ -34,9 +34,9 @@ const ROUTES = [
   '#fact-bank', '#policy',
   '#brief',        // Brief (an excerpt of Becky Chao's brief), first in the Policy group (called Agenda until 2026-11-19)
   '#agenda',       // the Brief's old name: lands on it, and the address bar is rewritten to #brief
-  '#all',          // All, the last of the four sections in the Government action tab's switch (Legislation, Enforcement, Cases, All): everything at once, and where the tab still opens
+  '#all',          // All, the last of the five sections in the Government action tab's switch (Legislation, Executive orders, Enforcement, Cases, All): everything at once
   '#legislation',  // Legislation, the bills alone
-  '#enforcement',  // Enforcement, one of the three sections of the Government action tab (a placeholder until the data file has a row of its kind)
+  '#enforcement',  // Enforcement, one of the lists of the Government action tab (a placeholder until the data file has a row of its kind)
   '#cases',        // Cases, the third section
   '#enforcement/federal', '#enforcement/texas', '#cases/texas',   // the same sections on a place, which they share with Legislation
   '#enforcement/nowhere', '#cases/nowhere',                       // not a place: every jurisdiction, and the address is rewritten to the section's own
@@ -58,6 +58,9 @@ const ROUTES = [
   // All on one topic (2026-11-30, the "See them in Government action" link of a policy card's dialog): a topic of the page, and an id that is no topic (the section opens with none chosen and the address is
   // rewritten to #all). Appended last, as the Compare and Links routes were, so that the rows above keep their places in a sliced run.
   '#all/topic/bias', '#all/topic/nowhere',
+  // Executive orders (2026-12-03, the owner's "Own section"): the fifth section of the Government action tab, second in its switch (the President's orders, written every day from the Federal Register into data/executive-orders.js), on a place, and on something that is
+  // not a place (every jurisdiction, and the address is rewritten to #orders). Appended last, as the routes before were, so that the rows above keep their places in a sliced run.
+  '#orders', '#orders/federal', '#orders/texas', '#orders/nowhere',
 ];
 
 // Every nav button, in the header's order of ids: without Agenda, Enforcement and Legislation here the
