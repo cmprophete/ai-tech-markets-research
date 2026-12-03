@@ -373,7 +373,9 @@ leaves the Landscape. `tools/policy_map.py` reads the tab's `card id`, `general 
 agenda columns, not the drafting columns, not the notes) and writes `data/policy-map.js`, a generated file holding the ids of
 the archived cards and the ids of the featured ones; the page takes those cards out of `POLICY_DATA` before anything reads it (`src/js/00-state.js`), so the map,
 its counts, the Links view and the dialogs leave them out. A card that pairs with an archived one just has no link to it, and
-a `{{pol:}}` token that names one reads as plain text. Setting the status back brings the card back at the next run.
+a `{{pol:}}` token that names one reads as plain text (the page's own data check does not count that token as a problem; a token that
+names no card at all still is). The Brief's "On the Landscape" pointers work the same way: a pointer to an archived card drops out of its row
+and comes back with the card, so the Brief's data keeps it. Setting the status back brings the card back at the next run.
 
 A policy the team features has the word `featured` in the tab's `featured` column (the owner, 2026-11-19: "whatever's labeled on the google sheet"),
 and the Landscape's All view puts a Featured label on its tile (`src/js/20-cite-export.js`). The column is independent of the status: a policy
