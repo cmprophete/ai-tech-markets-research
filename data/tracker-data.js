@@ -2235,8 +2235,11 @@ const POLICY_CATEGORIES = {
 // ── Merged policy categories (the four rows of the Policy Map) ──────────
 // These are the four pathways in Becky Chao's April 2026 brief, "Ideas for
 // Shared Economic Prosperity in the AI Transition" (becky_brief.md), kept in
-// her order. Key order below IS the render order, top→bottom on the map and
-// in the menus of the Links and Compare views, so don't reorder casually.
+// her order: the key order below is the one the Brief tab's four pathways
+// follow, so don't reorder casually. The Landscape (the rows of its All view
+// and the menus of its Links and Compare views) lists the areas
+// alphabetically by name instead, since 2026-12-03 (the owner:
+// policyAreasInOrder, src/js/20-cite-export.js).
 //
 //   Becky's section heading                          → row label
 //   1. Modernize the Social Contract                 → Economic Security
