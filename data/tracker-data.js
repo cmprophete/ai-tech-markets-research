@@ -2241,16 +2241,24 @@ const POLICY_CATEGORIES = {
 //   Becky's section heading                          → row label
 //   1. Modernize the Social Contract                 → Economic Security
 //   2. Protect & Empower Workers                     → Labor & Worker Rights
-//   3. Shape Fair and Competitive AI Markets         → AI Governance
+//   3. Shape Fair and Competitive AI Markets         → AI Market Shaping
 //   4. Mitigate AI's Role in the Affordability Crisis→ Mitigating Harms
 //
 // Two deliberate departures from the brief, both editorial decisions:
 //   - Tax and ownership policy (automation levy, wealth tax, AI dividend,
-//     sovereign wealth fund, worker ownership, global minimum tax) sits in
-//     AI Governance, not Economic Security where Becky files it. The framing
-//     is who owns and captures AI's returns, not how the safety net is paid
-//     for. AI Governance is therefore broader than Becky's competition-only
-//     section — hence "AI Governance" rather than "AI Markets".
+//     sovereign wealth fund, global minimum tax) sits in AI Market Shaping,
+//     not Economic Security where Becky files it. The
+//     framing is who owns and captures AI's returns, not how the safety net
+//     is paid for. AI Market Shaping is therefore broader than Becky's
+//     competition-only section: it covers who owns and captures the returns
+//     as well as how the markets compete. It was called "AI Governance" until
+//     2026-12-03, when the owner renamed it. The key "ai-governance" is kept
+//     below: it is an id shared with agenda-data.js, 65-policy-gov.js and
+//     CAT_COLOR_VARS (20-cite-export.js), and a key that falls out of sync
+//     there fails silently, so the label changed and the id did not.
+//     Worker ownership expansion was in this list until 2026-12-03, when the
+//     owner moved it to Labor & Worker Rights (its category is "labor-rights";
+//     the Sheet's `policy map` tab already filed it there).
 //   - Surveillance splits by setting: workplace surveillance and algorithmic
 //     management stay in Labor & Worker Rights (Becky's §2), while consumer
 //     and public surveillance plus civil rights go to Mitigating Harms.
@@ -2268,7 +2276,7 @@ const POLICY_CATEGORIES = {
 const MERGED_POLICY_CATEGORIES = {
   "economic-security":   "Economic Security",
   "labor-worker-rights": "Labor & Worker Rights",
-  "ai-governance":       "AI Governance",
+  "ai-governance":       "AI Market Shaping",
   "mitigating-harms":    "Mitigating Harms",
 };
 const MERGED_CAT_DESCS = {
@@ -2562,7 +2570,7 @@ const POLICY_DATA = [{ id:"ui-reform", category:"safety-net",
     risks:["Comprehensive implementation requires coordination across federal, state, and local agencies.","Service quality can vary widely. Without consistent funding, universal services can become two-tier.","Initial transition costs are large. Cost neutrality compared to existing spending depends on implementation choices.","Some services, including housing and healthcare, face structural constraints that universal provision alone cannot address."],
     landscape:"Nordic countries provide near-universal services in healthcare, education, and childcare, the international anchor for this model, and the UK National Health Service provides the healthcare template. Free transit programs demonstrate feasibility at different scales: Tallinn became the first capital city with free public transit in 2013, Luxembourg made all public transit free nationally in 2020, and several U.S. cities have followed. University College London's Institute for Global Prosperity published the first fully costed Universal Basic Services framework, pricing an expanded services package at £42.2 billion annually, 2.3 percent of gross domestic product, worth about £126 per week to the lowest-income households {{citep:255}}.<br><br>International support is strong; United States federal momentum is limited, and municipal experiments in transit and pre-kindergarten provide the most actionable domestic precedent. Progressive caucus support is solid; broader Democratic and Republican support depends on the specific service.",
     pairsWith:[], competesWith:[{id:"guaranteed-income-ubi",why:"Cash versus in-kind services, competing theories of how to guarantee a floor from the same budget, whether the cash is targeted or fully universal."},{id:"universal-basic-income",why:"Cash versus in-kind services, competing theories of how to guarantee a floor from the same budget, whether the cash is targeted or fully universal."}], lastReviewed:"2026-06-23"   },
-  { id:"worker-ownership", category:"tax-wealth",
+  { id:"worker-ownership", category:"labor-rights",
     title:"Worker Ownership Expansion",
     summary:"Mandate Employee Stock Ownership Plan contributions or profit-sharing stakes when firms deploy AI at scale; create a Worker Ownership Tax Credit incentivizing conversion of businesses to worker-owned cooperatives or employee trusts.<br><br>Firms employing 500 or more workers and deploying AI systems that generate measurable productivity gains above a benchmark would be required to contribute 1–3% of pre-tax profits to a worker ownership trust annually, with vesting schedules encouraging long-term employment. The Worker Ownership Tax Credit would provide a 25% credit for conversion costs when closely-held businesses transfer to Employee Stock Ownership Plan or cooperative ownership, reducing the financial barrier to worker buyouts.",
     rationale:"If AI concentrates capital income, expanding worker ownership is the most durable redistribution mechanism. It changes the ownership structure that determines who captures productivity growth, rather than redistributing gains after the fact.<br><br>Tax and transfer mechanisms redistribute income after AI has generated it as capital returns. Worker ownership changes who holds the productive assets that generate AI returns before they accrue. Employee Stock Ownership Plan-owned firms maintain employment more stably through recessions, invest more in worker development, and produce higher median employee wealth than comparable non-Employee Stock Ownership Plan firms. Ownership is the upstream intervention; redistribution is the downstream response.",
