@@ -129,8 +129,10 @@ brief's words for its first and last pathway. The author, the month, the title a
 data; there is no count of ideas or sources in it, because the owner has kept counts out of mastheads before and the Sources
 row shows that one. The page has no title block of its own, so the standfirst is where the brief's title is named.
 
-The four pathways are the Landscape's four areas in the Landscape's order: the comment above `.pol-cat-rows` in
-`src/styles/policy.css` says so, and a test pins it. Each pathway therefore wears its area's colour.
+The four pathways are the Landscape's four areas, in the brief's own order: the key order of `MERGED_POLICY_CATEGORIES`
+in `data/tracker-data.js`, which a test pins. The Landscape followed that order too until 2026-12-03, when the owner asked
+for its areas to be listed alphabetically (`policyAreasInOrder` in `src/js/20-cite-export.js`); the Brief keeps Becky Chao's
+order, so the two no longer line up. Each pathway wears its area's colour.
 
 The `related` lists ("On the Landscape") were drafted on 2026-11-19 from the policy cards' titles and summaries, and have
 **not been reviewed by the owner**. They are our reading of which cards cover the same ground; they are not the brief's, and
