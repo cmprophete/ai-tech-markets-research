@@ -400,6 +400,10 @@
     });
     (typeof POLICY_SOURCES !== 'undefined' ? POLICY_SOURCES : []).forEach(s => ids.add(String(s.id)));
     const polIds = new Set(POLICY_DATA.map(p => p.id));
+    // A card the Sheet has archived is out of POLICY_DATA on purpose (00-state.js), and a {{pol:}} token that names one is printed as plain text
+    // (injectPolicyLinks), so such a token is expected, not a mistake: only an id that is no card at all is one. `tools/policy_map.py check`
+    // refuses an archived id that is no card, so a typo cannot hide behind this.
+    const archivedPolIds = new Set((typeof POLICY_MAP !== 'undefined' && POLICY_MAP && Array.isArray(POLICY_MAP.archived)) ? POLICY_MAP.archived : []);
     POLICY_DATA.forEach(p => {
       if (!POLICY_CATEGORIES[p.category]) problems.push(`policy ${p.id}: unknown category "${p.category}"`);
       // A base category with no CATEGORY_MERGE_MAP entry drops its policies
@@ -421,7 +425,7 @@
         if (!ids.has(m[1])) note(m[1], `${label}: cite token ${m[1]}`);
       }
       for (const m of s.matchAll(/\{\{pol:([a-z0-9-]+)\|/g)) {
-        if (!polIds.has(m[1])) problems.push(`${label}: policy cross-reference "${m[1]}" resolves to no policy`);
+        if (!polIds.has(m[1]) && !archivedPolIds.has(m[1])) problems.push(`${label}: policy cross-reference "${m[1]}" resolves to no policy`);
       }
     };
     // Paper summaries (the pilot, data/paper-summaries.js): shape and house rules
