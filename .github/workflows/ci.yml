@@ -14,6 +14,12 @@ name: Checks
 #                             data/legislation-actions.js is not what they build (edited by hand).
 #   Cases and enforcement tool self-test
 #                             tools/actions.py no longer keeps its rules or round-trips the file.
+#   Executive orders data validates
+#                             data/executive-orders.js is not what tools/orders.py writes (edited by hand),
+#                             or a row is incomplete. Offline: it never reads the Federal Register.
+#   Executive orders tool self-test
+#                             tools/orders.py no longer applies the "about AI" rule or reads the Office's
+#                             notes as it should (canned data, no network).
 #   Policy Doc tool self-test tools/policy_docs.py or tools/docx_reader.py no longer reads a nasty fixture exactly, refuses
 #   Policy Doc tool tests     one it should, or catches a deliberate breakage (see docs/policy-doc-sync.md).
 #   Policy map data validates data/policy-map.js lists a card that is not on the site, or was edited by hand.
@@ -73,6 +79,12 @@ jobs:
 
       - name: Cases and enforcement tool self-test
         run: python3 tools/actions.py selftest
+
+      - name: Executive orders data validates
+        run: python3 tools/orders.py check
+
+      - name: Executive orders tool self-test
+        run: python3 tools/orders.py selftest
 
       - name: Policy Doc tool self-test
         run: python3 tools/policy_docs.py selftest
