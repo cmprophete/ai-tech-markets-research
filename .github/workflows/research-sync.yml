@@ -40,12 +40,24 @@ name: Sync research from Google Sheet
 # Only rows whose `status` is "approved" reach the site. A published tab is readable by anyone
 # with its link, rows under review and the `notes` column included.
 #
+# ── THE EXECUTIVE ORDERS (read from the Federal Register: no Sheet tab, nothing to set up) ──
+# The executive orders about AI are not kept by hand and are not in the Sheet. A third step reads
+# them from the Federal Register's own public API and is the only writer of
+# data/executive-orders.js (tools/orders.py; which orders count as about AI, and what "status"
+# means, are in docs/legislation-sources.md). It needs no variable and no secret. It reads the
+# list of every order since 2019 in one request, then the text only of the orders published since
+# the last one it kept, one request every second and a half, so on a day with no new order it
+# takes a few seconds. If the Federal Register cannot be reached, or sends something the tool
+# does not trust (an empty list, fewer orders than it read before), the step fails, the file is
+# left exactly as it was, and the run ends red like the cases and enforcement step.
+#
 # ── WHEN IT FAILS ──
 # A failed run changes nothing on the site, so it can go unnoticed for days (it did, in
 # November 2026). So when any step fails, a final step opens one issue titled
 # "Research sync failed", or adds a comment to the one already open, with what the sync
-# printed and a link to the run. A bad row in the cases and enforcement tabs, which leaves
-# the research synced, is reported the same way and the issue says so. The first run that
+# printed and a link to the run. A bad row in the cases and enforcement tabs, or a failed
+# read of the Federal Register, which leaves the research synced, is reported the same way and
+# the issue says so. The first run that
 # succeeds afterwards closes the issue with a comment. It uses the built-in token (the
 # `issues: write` permission below) and the `gh` that ships on the runner: no secrets.
 # GitHub also emails whoever last edited the `cron:` line when a scheduled run fails, but
@@ -114,30 +126,49 @@ jobs:
             python3 tools/actions.py build --cases "$CASES_URL" --enforcement "$ENFORCEMENT_URL"
           } 2>&1 | tee "$RUNNER_TEMP/actions-sync.log"
 
+      - name: Read the executive orders from the Federal Register and rebuild
+        id: orders
+        continue-on-error: true    # the Federal Register being down must not hold back the research
+        timeout-minutes: 60        # a day's read is seconds; a full re-read (the file deleted) takes up to half an hour
+        env:
+          PYTHONUNBUFFERED: "1"
+        run: |
+          # Kept in a file too, for the failure report below. No variable and no secret: the API is public.
+          set -o pipefail
+          python3 tools/orders.py build 2>&1 | tee "$RUNNER_TEMP/orders-sync.log"
+
       - name: Commit and push if anything changed
         id: push
         run: |
-          FILES="content/research.csv data/tracker-data.js content/cases.csv content/enforcement.csv data/legislation-actions.js"
+          FILES="content/research.csv data/tracker-data.js content/cases.csv content/enforcement.csv data/legislation-actions.js data/executive-orders.js"
           if git diff --quiet -- $FILES; then
             echo "No changes; nothing to commit."
           else
             git config user.name  "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add $FILES
-            git commit -m "Sync research, cases and enforcement from Google Sheet"
+            git commit -m "Sync research, cases and enforcement from Google Sheet, executive orders from the Federal Register"
             git push
           fi
 
-      - name: End red if the cases and enforcement pull failed
-        if: steps.actions.outcome == 'failure'
+      - name: End red if the cases and enforcement pull or the executive orders read failed
+        if: steps.actions.outcome == 'failure' || steps.orders.outcome == 'failure'
+        env:
+          ACTIONS_OUTCOME: ${{ steps.actions.outcome }}
+          ORDERS_OUTCOME: ${{ steps.orders.outcome }}
         run: |
-          echo "::error::The cases and enforcement tabs were NOT synced: the step above names the row to fix. The research was synced."
+          if [ "$ACTIONS_OUTCOME" = "failure" ]; then
+            echo "::error::The cases and enforcement tabs were NOT synced: the step above names the row to fix. The research was synced."
+          fi
+          if [ "$ORDERS_OUTCOME" = "failure" ]; then
+            echo "::error::The executive orders were NOT read from the Federal Register: the step above says why, and data/executive-orders.js is as it was. The research was synced."
+          fi
           exit 1
 
       # Reporting. Both steps come last, so they see every failure above, the cases and
-      # enforcement one included, and both find the open issue by its exact title, so a
-      # hand-made issue with another title is never touched and nothing is needed in the
-      # repo's labels.
+      # enforcement one and the executive orders one included, and both find the open issue by
+      # its exact title, so a hand-made issue with another title is never touched and nothing
+      # is needed in the repo's labels.
       - name: Report the failure in an issue
         if: failure()
         env:
@@ -145,14 +176,22 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           BUILD_OUTCOME: ${{ steps.build.outcome }}
           ACTIONS_OUTCOME: ${{ steps.actions.outcome }}
+          ORDERS_OUTCOME: ${{ steps.orders.outcome }}
           PUSH_OUTCOME: ${{ steps.push.outcome }}
         run: |
           log="$RUNNER_TEMP/research-sync.log"
           alog="$RUNNER_TEMP/actions-sync.log"
+          olog="$RUNNER_TEMP/orders-sync.log"
           body="$RUNNER_TEMP/issue-body.md"
           {
-            if [ "$BUILD_OUTCOME" != "failure" ] && [ "$PUSH_OUTCOME" != "failure" ] && [ "$ACTIONS_OUTCOME" = "failure" ]; then
-              echo "The research tab was synced, but the cases and enforcement tabs were not, so those two lists stay at the last good sync until this is fixed."
+            if [ "$BUILD_OUTCOME" != "failure" ] && [ "$PUSH_OUTCOME" != "failure" ] && { [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; }; then
+              if [ "$ACTIONS_OUTCOME" = "failure" ] && [ "$ORDERS_OUTCOME" = "failure" ]; then
+                echo "The research tab was synced, but the cases and enforcement tabs and the executive orders were not, so those lists stay at the last good sync until this is fixed."
+              elif [ "$ACTIONS_OUTCOME" = "failure" ]; then
+                echo "The research tab was synced, but the cases and enforcement tabs were not, so those two lists stay at the last good sync until this is fixed."
+              else
+                echo "The research tab was synced, but the executive orders were not read from the Federal Register, so that list stays at the last good read until this is fixed."
+              fi
             else
               echo "The daily research sync failed, so the site's research list stays at the last good sync until this is fixed."
             fi
@@ -166,18 +205,38 @@ jobs:
               tail -n 40 "$log" | sed 's/^::error:://'
               echo '```'
             elif [ "$PUSH_OUTCOME" = "failure" ]; then
-              echo "The Sheet was read and the data rebuilt, but committing or pushing the result failed. Open the run for the message."
-            elif [ "$ACTIONS_OUTCOME" = "failure" ] && [ -s "$alog" ]; then
-              echo "What the cases and enforcement step printed (the last 40 lines):"
-              echo
-              echo '```'
-              tail -n 40 "$alog" | sed 's/^::error:://'
-              echo '```'
+              echo "The data was read and rebuilt, but committing or pushing the result failed. Open the run for the message."
+            elif [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; then
+              shown=0
+              if [ "$ACTIONS_OUTCOME" = "failure" ] && [ -s "$alog" ]; then
+                echo "What the cases and enforcement step printed (the last 40 lines):"
+                echo
+                echo '```'
+                tail -n 40 "$alog" | sed 's/^::error:://'
+                echo '```'
+                shown=1
+              fi
+              if [ "$ORDERS_OUTCOME" = "failure" ] && [ -s "$olog" ]; then
+                [ "$shown" = 1 ] && echo
+                echo "What the executive orders step printed (the last 40 lines):"
+                echo
+                echo '```'
+                tail -n 40 "$olog" | sed 's/^::error:://'
+                echo '```'
+                shown=1
+              fi
+              if [ "$shown" = 0 ]; then
+                echo "A step after the research was synced failed without printing anything. Open the run for the message."
+              fi
             else
               echo "A step before the Sheet was read failed. Open the run for the message."
             fi
             echo
-            echo "To fix it, correct the row the message names in the Google Sheet, then start the sync again from the Actions tab (Run workflow). The next run that succeeds closes this issue."
+            if [ "$ORDERS_OUTCOME" = "failure" ] && [ "$ACTIONS_OUTCOME" != "failure" ] && [ "$BUILD_OUTCOME" != "failure" ]; then
+              echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says the Federal Register could not be reached, start the sync again later from the Actions tab (Run workflow); if it says it did not trust what it was sent, the tool refused to write it and the list on the site is unchanged. The next run that succeeds closes this issue."
+            else
+              echo "To fix it, correct the row the message names in the Google Sheet, then start the sync again from the Actions tab (Run workflow). The next run that succeeds closes this issue."
+            fi
           } > "$body"
           number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 200 --json number,title \
             --jq 'map(select(.title == "Research sync failed")) | .[0].number // empty')
