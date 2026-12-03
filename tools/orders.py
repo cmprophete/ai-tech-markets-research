@@ -1,0 +1,650 @@
+#!/usr/bin/env python3
+"""orders.py -- the executive orders about AI, read from the Federal Register.
+
+    python3 tools/orders.py check                          # validate data/executive-orders.js (reads no network): safe anywhere
+    python3 tools/orders.py selftest                       # the rules below, run against canned data (offline)
+    python3 tools/orders.py build [--cache DIR] [--full]   # read the Federal Register and rewrite the file: what the daily sync runs; only in a scratch copy of the repo
+
+WHAT THIS OWNS. All of data/executive-orders.js: the EXECUTIVE_ORDERS array that the Executive orders section of the Government action tab lists, and EXECUTIVE_ORDERS_READ, which
+says how far the Federal Register has been read. Nothing is entered by hand and nothing comes from the Google Sheet (the owner, 2026-12-03: "it should be automatic and synced
+from the data sources"). The daily sync (.github/workflows/research-sync.yml) is the only writer of the file, so a branch never commits it. `check` fails when it is not well formed.
+
+THE SOURCE, and nothing else: the Federal Register (https://www.federalregister.gov, API: https://www.federalregister.gov/developers/documentation/api/v1), the Office of the Federal
+Register's own record of every executive order: its title, the day it was signed, the day and page it was published, the President, and the Office's own notes on what a later order did
+to it ("Revoked by: EO 14148, January 20, 2025"). U.S. Government work, public domain, no key. No third party's list is used or compared with.
+
+WHICH ORDERS. Every executive order signed since FROM (January 1, 2019, the year the first one about AI was signed) is read, and one is LISTED when it is about AI by the same terms the
+bills use (CORE and RELATIVES in tools/congress_fetch.py, the owner's rule of 2026-11-16: artificial intelligence, AI, superintelligence, machine learning, large language models, and AI's
+close relatives such as generative, chatbot, deepfake, digital replica, automated decision, frontier model and autonomous weapon; "algorithm" only in a title): its TITLE names AI, or its TEXT
+names AI at least THRESHOLD times. An order that names AI only in passing (a list of topics, one mention in a long text) is not listed. THRESHOLD is a judgment, not a measurement: when it
+was set (2026-12-03) the 47 orders that name AI at all fell into 14 that name it 17 to 492 times and 33 that name it 7 times or fewer, and nothing in between, so the line was not close for
+any of them; a threshold change takes a `build --full`, which reads every order again. Governors' orders are not read: no single official source publishes them.
+
+STATUS. An order's status is the Office of the Federal Register's own note of what a later order did to it: every line of the order's notes whose label ends in "by" ("Revoked by", "Amended by",
+"Superseded in part by", "Rescinded by", "Suspended by", "Reinstated by", "Continued by"), in the Office's words with only the order numbers written out. With no such line the status reads
+"No revocation recorded". It is a record, not a legal finding: whether a court has blocked an order is not in it (the Cases section), nor is an order that ended by its own terms. The notes are
+read again at every build, so a revocation shows the day after the Office records it.
+
+HOW A BUILD IS KEPT SMALL AND POLITE. The listing (one request) carries every order's title, dates, link and notes; only the TEXT of an order has to be read to count its mentions, and the
+Federal Register answers 429 (Too Many Requests) to a client that asks quickly. So the first build reads every order's text, one request every PAUSE seconds (at least fifteen minutes for 583 orders), and a later one
+reads only the orders published on or after the day the last build ended (a handful: `latest` in EXECUTIVE_ORDERS_READ; an order's text never changes once it is published, and the day itself is read
+again because an order can be published after the last build ran that day). Orders already read keep their count from the file; their status is read afresh from the listing. --cache DIR keeps each
+text it reads (DIR/<number>.txt) and uses one that is there, so a second `build --full` on the same machine reads nothing again.
+
+THE BUILD STOPS, writing nothing, when anything is off: the Federal Register will not answer, a record lacks a field this reads, the listing has fewer orders than the file says were read,
+or the result would not pass `check`. The file then stays as it was, and the sync reports it.
+"""
+import argparse
+import html
+import json
+import os
+import re
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+import congress_fetch  # noqa: E402  the one definition of "about AI" (CORE, RELATIVES), shared with the bills
+
+DATA = os.path.join(ROOT, 'data', 'executive-orders.js')
+API = 'https://www.federalregister.gov/api/v1/documents.json'
+FIELDS = ['executive_order_number', 'title', 'signing_date', 'publication_date', 'citation', 'html_url', 'raw_text_url', 'executive_order_notes', 'president']
+FROM = '2019-01-01'
+THRESHOLD = 10            # how many times an order's text has to name AI for it to be listed when its title does not (see WHICH ORDERS)
+UA = {'User-Agent': 'executive-orders-sync/1.0 (public data client)'}
+PAUSE = 1.5               # seconds between two text requests: the Federal Register throttles a client that asks faster
+TRIES = 6                 # attempts at one request before the build gives up
+ROW_KEYS = ['id', 'kind', 'level', 'body', 'date', 'title', 'what', 'outcome', 'url', 'inTitle', 'mentions']
+READ_KEYS = ['source', 'from', 'latest', 'orders']
+NO_REVOCATION = 'No revocation recorded'
+ISO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
+
+HEADER = """/* data/executive-orders.js: the executive orders about AI, listed by the Executive orders section of the Government action tab (src/js/55-enforcement.js).
+
+   GENERATED by tools/orders.py from the Federal Register (https://www.federalregister.gov, through its public API: the Office of the Federal Register's own record of every executive
+   order; U.S. Government work, public domain, no key). The daily sync (.github/workflows/research-sync.yml) is the only writer of this file: DO NOT EDIT IT, and do not commit a local
+   build. Nothing here is entered by hand and nothing comes from the Google Sheet: an order appears when the Federal Register publishes it, and its status changes when the Office of the
+   Federal Register records what a later order did to it. The file loads at runtime, so a reload shows a change; no build.
+
+   WHICH ORDERS. Every executive order signed since January 1, 2019 (the year the first one about AI was signed) is read, and one is listed when it is about AI by the same terms the bills
+   use (tools/congress_fetch.py: artificial intelligence, AI, superintelligence, machine learning, large language models, and AI's close relatives such as generative, chatbot, deepfake,
+   digital replica, automated decision, frontier model and autonomous weapon; "algorithm" counts only in a title): its TITLE names AI, or its TEXT names it at least 10 times (THRESHOLD in
+   tools/orders.py). An order that names AI only in passing is not listed. Governors' orders are not read: no single official source publishes them. Nothing here is legal advice.
+
+   EXECUTIVE_ORDERS_READ says how far the Federal Register has been read: `from` is the first day read, `latest` the order the Federal Register published last when the file was written (its
+   number and the day it was published: the page says so under the list), and `orders` how many executive orders have been read in all, not only the ones listed.
+
+   A row, as the page reads it:
+
+     id        "eo-" and the order's number
+     kind      always "order"
+     level     always "federal"
+     body      who signed it: "President" and the name the Federal Register gives
+     date      the day it was signed
+     title     "Executive Order 14110: " and the title the Federal Register gives it
+     what      where and when it was published: the Federal Register's volume and page, and the day
+     outcome   its status, in the Office of the Federal Register's own words: what that Office has recorded a later order doing to it ("Revoked by Executive Order 14148 (January 20, 2025)",
+               "Amended by ..."), or "No revocation recorded" when it has recorded nothing. It is not a legal finding: whether a court has blocked an order is not in it (see Cases), and nor
+               is an order that ended by its own terms
+     url       the order's entry on federalregister.gov
+     inTitle   whether its title names AI
+     mentions  how many times its text names AI (what the rule above counts) */
+"""
+
+
+class Abort(Exception):
+    """The build (or a read of the file) cannot go on; the message says why. Nothing has been written."""
+
+
+# ───────────────────────────── the rule: is an order about AI? ─────────────────────────────
+def names_ai_in_title(title):
+    """Whether the title names AI or a close relative of it, by the bills' own terms (tools/congress_fetch.py): "algorithm" counts here, where a title says it."""
+    return any(rx.search(title) for _, rx in congress_fetch.CORE) or any(rx.search(title) for _, rx, _title_only in congress_fetch.RELATIVES)
+
+
+def count_mentions(text):
+    """How many times the text names AI, by the same terms; "algorithm" is a word a text uses for many things, so only a title counts it."""
+    return (sum(len(rx.findall(text)) for _, rx in congress_fetch.CORE)
+            + sum(len(rx.findall(text)) for _, rx, title_only in congress_fetch.RELATIVES if not title_only))
+
+
+def is_listed(in_title, mentions):
+    return bool(in_title) or mentions >= THRESHOLD
+
+
+# ───────────────────────────── status, from the Office of the Federal Register's own notes ─────────────────────────────
+# A note line is "Label: what" (a label at the start of a line, or after "; " when the Office ran two on one line). The labels that end in "by" say what a later order did to THIS one.
+LABEL = re.compile(r'(?:^|(?<=[\n;]))[ \t]*([A-Z][A-Za-z]*(?: [A-Za-z]+){0,3}):[ \t]*', re.M)
+
+
+def _tidy(rest):
+    rest = re.sub(r'\bEO (\d+),\s*([A-Z][a-z]+ \d{1,2}, \d{4})', r'Executive Order \1 (\2)', rest)
+    rest = re.sub(r'\bEO (\d+)\b', r'Executive Order \1', rest)
+    rest = re.sub(r'\s*\(in part\)', ', in part', rest)
+    return re.sub(r'\s+', ' ', rest).strip(' ;')
+
+
+def status_of(notes):
+    """The status line for an order, from its `executive_order_notes`: the dispositions the Office recorded (the lines whose label ends in "by"), else "No revocation recorded"."""
+    text = (notes or '').replace('\r', '')
+    marks = list(LABEL.finditer(text))
+    found = []
+    for i, m in enumerate(marks):
+        label = m.group(1)
+        rest = text[m.end():marks[i + 1].start() if i + 1 < len(marks) else len(text)]
+        if label.lower().endswith(' by') and _tidy(rest):
+            found.append(f'{label} {_tidy(rest)}')
+    return '; '.join(found) if found else NO_REVOCATION
+
+
+# ───────────────────────────── the Federal Register ─────────────────────────────
+def _retry_after(err):
+    try:
+        return int(err.headers.get('Retry-After') or 0)
+    except (AttributeError, TypeError, ValueError):
+        return 0
+
+
+def http_get(url, sleep=time.sleep):
+    """The body of a page, with patience: a client that asks quickly gets 429 (Too Many Requests), and a server sometimes 5xx. Anything else, or too many tries, stops the build."""
+    last = ''
+    for attempt in range(TRIES):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            last = f'HTTP {e.code}'
+            if e.code not in (429, 500, 502, 503, 504):
+                raise Abort(f'{url}: {last}')
+            wait = _retry_after(e) or min(120, 8 * 2 ** attempt)
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            last = str(e)
+            wait = min(60, 5 * 2 ** attempt)
+        sleep(wait)
+    raise Abort(f'{url}: gave up after {TRIES} tries ({last})')
+
+
+def listing_url(page):
+    q = [('per_page', '1000'), ('page', str(page)), ('order', 'oldest'),
+         ('conditions[presidential_document_type][]', 'executive_order'), ('conditions[signing_date][gte]', FROM)] + [('fields[]', f) for f in FIELDS]
+    return API + '?' + urllib.parse.urlencode(q)
+
+
+def fetch_listing(get):
+    """Every executive order signed since FROM, as the Federal Register's list gives them (one request, a second only past a thousand orders)."""
+    results, page = [], 1
+    while True:
+        try:
+            d = json.loads(get(listing_url(page)).decode('utf-8'))
+        except ValueError as e:
+            raise Abort(f'the Federal Register\'s list is not JSON ({e})')
+        results += d.get('results') or []
+        if page >= int(d.get('total_pages') or 1):
+            return results
+        page += 1
+
+
+def _clean(s):
+    return re.sub(r'\s+', ' ', html.unescape(s or '')).strip()
+
+
+def parse_listing(results):
+    """The list as orders, one for each number, oldest first. An order the Office republished appears twice under one number: the later publication is the one kept."""
+    by = {}
+    for r in results:
+        try:
+            n = int(r.get('executive_order_number'))
+        except (TypeError, ValueError):
+            raise Abort(f'an executive order in the Federal Register\'s list has no number: {r.get("title")!r}')
+        o = {'number': n, 'title': _clean(r.get('title')), 'signed': r.get('signing_date') or '', 'published': r.get('publication_date') or '', 'citation': _clean(r.get('citation')),
+             'url': r.get('html_url') or '', 'text_url': r.get('raw_text_url') or '', 'notes': r.get('executive_order_notes') or '', 'president': _clean((r.get('president') or {}).get('name'))}
+        for key in ('title', 'signed', 'published', 'citation', 'url', 'text_url'):
+            if not o[key]:
+                raise Abort(f'Executive Order {n} has no `{key}` in the Federal Register\'s list')
+        if not (ISO.match(o['signed']) and ISO.match(o['published'])):
+            raise Abort(f'Executive Order {n}: the dates are not dates ({o["signed"]!r}, {o["published"]!r})')
+        if n not in by or o['published'] > by[n]['published']:
+            by[n] = o
+    return [by[n] for n in sorted(by)]
+
+
+def read_text(o, cache, get, sleep=time.sleep, pause=PAUSE):
+    """An order's text: from the cache folder when it has it, else from the Federal Register (and saved there, if there is a cache). Returns (text, whether the network was used)."""
+    path = os.path.join(cache, f'{o["number"]}.txt') if cache else None
+    if path and os.path.exists(path) and os.path.getsize(path) > 0:
+        with open(path, encoding='utf-8', errors='replace') as f:
+            return f.read(), False
+    text = get(o['text_url']).decode('utf-8', errors='replace')
+    if not text.strip():
+        raise Abort(f'Executive Order {o["number"]}: the Federal Register gave no text')
+    if path:
+        os.makedirs(cache, exist_ok=True)
+        with open(path, 'w', encoding='utf-8') as f:
+            f.write(text)
+    sleep(pause)
+    return text, True
+
+
+# ───────────────────────────── rows, and the file ─────────────────────────────
+def long_date(iso):
+    y, m, d = (int(x) for x in iso.split('-'))
+    return f'{["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][m - 1]} {d}, {y}'
+
+
+def row_of(o, in_title, mentions):
+    return {'id': f'eo-{o["number"]}', 'kind': 'order', 'level': 'federal', 'body': 'President ' + (o['president'] or 'unnamed in the Federal Register'),
+            'date': o['signed'], 'title': f'Executive Order {o["number"]}: {o["title"]}',
+            'what': f'Published in the Federal Register on {long_date(o["published"])} ({o["citation"]}).',
+            'outcome': status_of(o['notes']), 'url': o['url'], 'inTitle': bool(in_title), 'mentions': int(mentions)}
+
+
+def latest_of(listing):
+    o = max(listing, key=lambda x: (x['published'], x['number']))
+    return {'number': o['number'], 'published': o['published']}
+
+
+def plan(listing, old, full=False):
+    """The orders whose text has to be read, and why: all of them on a first build, with --full or when FROM moved; else those published on or after the day the last build ended."""
+    if full:
+        return list(listing), 'every order, as --full says'
+    if old is None:
+        return list(listing), 'every order: there is no file yet'
+    if old[0]['from'] != FROM:
+        return list(listing), f'every order: the file starts at {old[0]["from"]}, not {FROM}'
+    since = old[0]['latest']['published']
+    return [o for o in listing if o['published'] >= since], f'the orders published since {since}'
+
+
+def assemble(listing, old, counted):
+    """(read, rows) for the listing. `counted` is {number: (in_title, mentions)} for the orders just read; any other order is listed only if the file already had it (it was read before and
+    is about AI), with the count the file kept. Every row's status, title and link are the listing's own, so they are as fresh as the build."""
+    kept = {r['id']: r for r in (old[1] if old else [])}
+    rows = []
+    for o in sorted(listing, key=lambda x: x['number'], reverse=True):
+        if o['number'] in counted:
+            in_title, mentions = counted[o['number']]
+        elif f'eo-{o["number"]}' in kept:
+            in_title, mentions = kept[f'eo-{o["number"]}']['inTitle'], kept[f'eo-{o["number"]}']['mentions']
+        else:
+            continue
+        if is_listed(in_title, mentions):
+            rows.append(row_of(o, in_title, mentions))
+    return {'source': 'Federal Register', 'from': FROM, 'latest': latest_of(listing), 'orders': len(listing)}, rows
+
+
+def serialize(read, rows):
+    """The whole file. Every row is one line of JSON (ASCII only, so the file reads the same wherever it loads), which is also a JavaScript object literal: `check` parses it back."""
+    lines = [HEADER, 'const EXECUTIVE_ORDERS_READ = ' + json.dumps({k: read[k] for k in READ_KEYS}, ensure_ascii=True) + ';\n',
+             'const EXECUTIVE_ORDERS = [']
+    lines += ['  ' + json.dumps({k: r[k] for k in ROW_KEYS}, ensure_ascii=True) + ',' for r in rows]
+    lines.append('];\n')
+    return '\n'.join(lines)
+
+
+def parse_file(text):
+    """(read, rows) from the text of the file; Abort when it is not what serialize writes."""
+    m = re.search(r'^const EXECUTIVE_ORDERS_READ = (\{.*\});$', text, re.M)
+    a = re.search(r'^const EXECUTIVE_ORDERS = \[\n(.*?)^\];$', text, re.M | re.S)
+    if not m or not a or not text.startswith('/* data/executive-orders.js'):
+        raise Abort('the file is not what tools/orders.py writes (its header, EXECUTIVE_ORDERS_READ or EXECUTIVE_ORDERS is missing)')
+    try:
+        read = json.loads(m.group(1))
+        rows = [json.loads(line.rstrip().rstrip(',')) for line in a.group(1).split('\n') if line.strip()]
+    except ValueError as e:
+        raise Abort(f'the file does not parse: {e}')
+    return read, rows
+
+
+def validate(read, rows):
+    """The problems with (read, rows); an empty list means the file is well formed."""
+    bad = []
+    if list(read) != READ_KEYS:
+        bad.append(f'EXECUTIVE_ORDERS_READ has the keys {list(read)}, not {READ_KEYS}')
+        return bad
+    latest = read['latest']
+    if read['source'] != 'Federal Register':
+        bad.append('EXECUTIVE_ORDERS_READ.source is not "Federal Register"')
+    if not (isinstance(read['from'], str) and ISO.match(read['from'])):
+        bad.append('EXECUTIVE_ORDERS_READ.from is not a date')
+    if not (isinstance(latest, dict) and isinstance(latest.get('number'), int) and isinstance(latest.get('published'), str) and ISO.match(latest['published'])):
+        bad.append('EXECUTIVE_ORDERS_READ.latest is not a number and a publication date')
+        return bad
+    if not (isinstance(read['orders'], int) and read['orders'] >= len(rows)):
+        bad.append(f'EXECUTIVE_ORDERS_READ.orders ({read["orders"]!r}) is not a count of at least the {len(rows)} orders listed')
+    seen, last_n = set(), None
+    for r in rows:
+        where = r.get('id', '?') if isinstance(r, dict) else '?'
+        if not isinstance(r, dict) or list(r) != ROW_KEYS:
+            bad.append(f'{where}: a row has the keys {list(r) if isinstance(r, dict) else r!r}, not {ROW_KEYS}')
+            continue
+        m = re.match(r'^eo-(\d+)$', r['id'])
+        if not m:
+            bad.append(f'{where}: the id is not eo- and a number')
+            continue
+        n = int(m.group(1))
+        if r['id'] in seen:
+            bad.append(f'{where}: the id appears twice')
+        seen.add(r['id'])
+        if last_n is not None and n >= last_n:
+            bad.append(f'{where}: the rows are not in descending order of number')
+        last_n = n
+        if r['kind'] != 'order' or r['level'] != 'federal':
+            bad.append(f'{where}: kind and level are always "order" and "federal"')
+        if not (isinstance(r['date'], str) and ISO.match(r['date']) and r['date'] >= read['from']):
+            bad.append(f'{where}: the date is not a date on or after {read["from"]}')
+        if not (isinstance(r['title'], str) and r['title'].startswith(f'Executive Order {n}: ') and len(r['title']) > len(f'Executive Order {n}: ')):
+            bad.append(f'{where}: the title is not "Executive Order {n}: " and the order\'s title')
+        if not (isinstance(r['body'], str) and r['body'].startswith('President ') and len(r['body']) > len('President ')):
+            bad.append(f'{where}: who signed it is not "President" and a name')
+        if not (isinstance(r['what'], str) and re.match(r'^Published in the Federal Register on [A-Z][a-z]+ \d{1,2}, \d{4} \(\d+ FR \d+\)\.$', r['what'])):
+            bad.append(f'{where}: `what` is not where and when the order was published')
+        if not (isinstance(r['outcome'], str) and r['outcome'].strip()):
+            bad.append(f'{where}: the status is empty')
+        if not (isinstance(r['url'], str) and re.match(r'^https://www\.federalregister\.gov/documents/\d{4}/\d{2}/\d{2}/\S+$', r['url'])):
+            bad.append(f'{where}: the link is not the order\'s entry on federalregister.gov')
+        if not isinstance(r['inTitle'], bool) or isinstance(r['mentions'], bool) or not isinstance(r['mentions'], int) or r['mentions'] < 0:
+            bad.append(f'{where}: inTitle is not true or false, or mentions is not a count')
+        elif not is_listed(r['inTitle'], r['mentions']):
+            bad.append(f'{where}: its title does not name AI and its text names it {r["mentions"]} times, under {THRESHOLD}: it should not be listed')
+    return bad
+
+
+# ───────────────────────────── the commands ─────────────────────────────
+def build(get=http_get, path=DATA, cache=None, full=False, sleep=time.sleep, pause=PAUSE, out=print):
+    """Read the Federal Register and rewrite `path`. Returns 0 when the file is right (written or already so); raises Abort, having written nothing, when it cannot be."""
+    listing = parse_listing(fetch_listing(get))
+    old = None
+    if os.path.exists(path):
+        with open(path, encoding='utf-8') as f:
+            old_text = f.read()
+        old = parse_file(old_text)
+    else:
+        old_text = None
+    if not listing:
+        raise Abort('the Federal Register\'s list has no executive orders at all')
+    if old and len(listing) < old[0]['orders']:
+        raise Abort(f'the Federal Register\'s list has {len(listing)} executive orders since {FROM}, fewer than the {old[0]["orders"]} the file says were read: not writing over it')
+    if old and latest_of(listing)['published'] < old[0]['latest']['published']:
+        raise Abort('the Federal Register\'s newest order is older than the one the file says was read last: not writing over it')
+    todo, why = plan(listing, old, full)
+    out(f'  {len(listing)} executive orders since {FROM}; reading the text of {len(todo)} ({why})')
+    counted, fetched = {}, 0
+    for i, o in enumerate(todo, 1):
+        text, used_network = read_text(o, cache, get, sleep, pause)
+        fetched += used_network
+        counted[o['number']] = (names_ai_in_title(o['title']), count_mentions(text))
+        if used_network and fetched % 25 == 0:
+            out(f'    read {i} of {len(todo)}')
+    read, rows = assemble(listing, old, counted)
+    problems = validate(read, rows)
+    if problems:
+        raise Abort('the result would not pass `check`:\n    ' + '\n    '.join(problems[:10]))
+    text = serialize(read, rows)
+    if text == old_text:
+        out(f'  unchanged  data/executive-orders.js  ({len(rows)} listed, through Executive Order {read["latest"]["number"]})')
+        return 0
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix='.part')
+    with os.fdopen(fd, 'w', encoding='utf-8') as f:
+        f.write(text)
+    os.replace(tmp, path)
+    out(f'  wrote  data/executive-orders.js  ({len(rows)} listed of {read["orders"]} read, through Executive Order {read["latest"]["number"]}, published {read["latest"]["published"]})')
+    return 0
+
+
+def cmd_check(path=DATA):
+    if not os.path.exists(path):
+        print(f'check: {path} does not exist', file=sys.stderr)
+        return 1
+    try:
+        with open(path, encoding='utf-8') as f:
+            read, rows = parse_file(f.read())
+    except Abort as e:
+        print(f'check: {e}', file=sys.stderr)
+        return 1
+    problems = validate(read, rows)
+    if problems:
+        print(f'check: data/executive-orders.js has {len(problems)} problem(s):', file=sys.stderr)
+        for p in problems:
+            print('  - ' + p, file=sys.stderr)
+        return 1
+    print(f'  ok  data/executive-orders.js: {len(rows)} executive orders listed of {read["orders"]} read, through Executive Order {read["latest"]["number"]} (published {read["latest"]["published"]})')
+    return 0
+
+
+def cmd_build(cache, full):
+    try:
+        return build(cache=os.path.expanduser(cache) if cache else None, full=full)
+    except Abort as e:
+        print(f'ABORT: {e}', file=sys.stderr)
+        return 1
+
+
+# ───────────────────────────── the tool's own tests: canned data, no network ─────────────────────────────
+def _selftest():
+    results = []
+
+    def expect(ok, what):
+        results.append((bool(ok), what))
+
+    # ---- the rule
+    expect(names_ai_in_title('Removing Barriers to American Leadership in Artificial Intelligence'), 'a title that says artificial intelligence names AI')
+    expect(names_ai_in_title('Preventing Woke AI in the Federal Government') and names_ai_in_title('Promoting the Export of the American AI Technology Stack'), 'a title that says AI, in capitals, names AI')
+    expect(names_ai_in_title('Inaugurating the Era of Super Intelligence'), 'a title that says super intelligence names AI')
+    expect(names_ai_in_title('Protecting Americans From Deepfakes') and names_ai_in_title('Ordering an Algorithm Audit'), 'a close relative in a title counts, and so does "algorithm"')
+    expect(not names_ai_in_title('Launching the Genesis Mission') and not names_ai_in_title('Said and Maintained: A Paid Daily Mail Service'), 'a title without AI does not, and "ai" inside a word is not AI')
+    expect(count_mentions('Artificial intelligence (AI) and AI systems; machine learning; deepfake and chatbots.') == 6, 'mentions count each of the terms: artificial intelligence, AI twice, machine learning, deepfake, chatbots')
+    expect(count_mentions('An algorithm decides, and algorithmic tools help.') == 0, 'a text that says "algorithm" is not counted: only a title counts that word')
+    expect(is_listed(True, 0) and is_listed(False, THRESHOLD) and not is_listed(False, THRESHOLD - 1), f'listed when the title names AI, or when the text names it {THRESHOLD} times, and not at {THRESHOLD - 1}')
+
+    # ---- the status, in the Office's own notes
+    expect(status_of(None) == NO_REVOCATION and status_of('') == NO_REVOCATION, 'no notes: "No revocation recorded"')
+    expect(status_of('See: EO 12250, November 2, 1980; EO 12333, December 4, 1981\r\nRevoked by: EO 14148, January 20, 2025') == 'Revoked by Executive Order 14148 (January 20, 2025)', 'a revocation is the status, with the order number written out and the date in brackets')
+    expect(status_of('Amends: EO 13694, April 1, 2015\r\nSee: EO 13757, December 28, 2016\r\nAmended by: EO 14306, June 6, 2025') == 'Amended by Executive Order 14306 (June 6, 2025)', 'an amendment is the status when nothing revokes the order')
+    expect(status_of('Revokes: EO 14141, January 14, 2025') == NO_REVOCATION and status_of('See: EO 14365, December 11, 2025') == NO_REVOCATION, 'what an order does to others ("Revokes", "Amends", "See") is not its status')
+    expect(status_of('Revokes: EO 13539, April 21, 2010; See: EO 12968, August 2, 1995; Revoked by: EO 14007, January 27, 2021') == 'Revoked by Executive Order 14007 (January 27, 2021)', 'two labels on one line are two notes')
+    expect(status_of('Amended by: EO 14388, February 20, 2026\r\nSuperseded by: EO 14324, July 30, 2025 (in part)') == 'Amended by Executive Order 14388 (February 20, 2026); Superseded by Executive Order 14324 (July 30, 2025), in part', 'several dispositions are all kept, in the Office\'s order, and "(in part)" reads as words')
+    expect(status_of('Revoked in part by: EO 14146, January 19, 2025') == 'Revoked in part by Executive Order 14146 (January 19, 2025)' and status_of('Rescinded by: EO 14168, January 20, 2025').startswith('Rescinded by Executive Order 14168'), 'the Office\'s other wordings (revoked in part, rescinded) are kept as it wrote them')
+    expect(status_of('Continued by: Notice of March 24, 2026 (91 FR 15511)') == 'Continued by Notice of March 24, 2026 (91 FR 15511)', 'a notice that continues an order is kept as written')
+    expect(status_of('Extended by: EO 15000, May 1, 2027').startswith('Extended by Executive Order 15000'), 'a label the Office has not used before but that ends in "by" is a status as well')
+
+    # ---- the listing
+    def rec(n, title, signed, published, notes='', president='Donald Trump'):
+        return {'executive_order_number': str(n), 'title': title, 'signing_date': signed, 'publication_date': published, 'citation': f'90 FR {n}',
+                'html_url': f'https://www.federalregister.gov/documents/{published[:4]}/{published[5:7]}/{published[8:]}/2025-{n}/slug', 'raw_text_url': f'https://example.test/text/{n}.txt',
+                'executive_order_notes': notes, 'president': {'identifier': 'x', 'name': president}}
+    base = [rec(100, 'Advancing Artificial Intelligence Education', '2025-04-23', '2025-04-28'),
+            rec(101, 'Launching the Genesis Mission', '2025-11-24', '2025-11-26'),
+            rec(102, 'Promoting Access to Mortgage Credit', '2025-12-01', '2025-12-04'),
+            rec(103, 'Protecting Federal Property', '2025-12-02', '2025-12-05', 'Revoked by: EO 104, December 9, 2025'),
+            rec(104, 'Rescinding Several Orders', '2025-12-09', '2025-12-12', 'Revokes: EO 103, December 2, 2025', 'Joseph R. Biden Jr.'),
+            rec(104, 'Rescinding Several Orders (republished)', '2025-12-09', '2025-12-15', 'Revokes: EO 103, December 2, 2025; Republished at: 90 FR 999, December 15, 2025', 'Joseph R. Biden Jr.')]
+    listing = parse_listing(base)
+    expect([o['number'] for o in listing] == [100, 101, 102, 103, 104] and listing[-1]['title'] == 'Rescinding Several Orders (republished)', 'the listing has one entry for each number, oldest first, and an order the Office republished is the later publication')
+    for broken, why in ((dict(base[0], executive_order_number=None), 'a number'), (dict(base[0], title=''), 'a title'), (dict(base[0], signing_date='soon'), 'a date')):
+        try:
+            parse_listing([broken])
+            expect(False, f'a record without {why} stops the build')
+        except Abort:
+            expect(True, f'a record without {why} stops the build')
+    texts = {100: 'Artificial intelligence. ' * 3 + 'AI ' * 4, 101: 'AI ' * THRESHOLD, 102: 'AI ' * (THRESHOLD - 1), 103: 'Nothing here.', 104: 'Nothing either.'}
+    counted = {o['number']: (names_ai_in_title(o['title']), count_mentions(texts[o['number']])) for o in listing}
+    read, rows = assemble(listing, None, counted)
+    expect([r['id'] for r in rows] == ['eo-101', 'eo-100'], 'the orders listed are the one whose title names AI and the one whose text names it ten times, newest number first; the one with nine and the ones with none are not')
+    expect(read == {'source': 'Federal Register', 'from': FROM, 'latest': {'number': 104, 'published': '2025-12-15'}, 'orders': 5}, '`read` says where the Federal Register was read to (the order published last) and how many orders were read, not only the listed ones')
+    expect(rows[1]['title'] == 'Executive Order 100: Advancing Artificial Intelligence Education' and rows[1]['body'] == 'President Donald Trump' and rows[1]['what'] == 'Published in the Federal Register on April 28, 2025 (90 FR 100).' and rows[1]['outcome'] == NO_REVOCATION,
+           'a row is the title with its number, who signed it, where and when it was published, and its status')
+    expect(validate(read, rows) == [], 'a file built this way passes check')
+
+    # ---- what a later build does
+    again = parse_listing([dict(r) for r in base] + [rec(105, 'Safeguarding Machine Learning Systems', '2025-12-16', '2025-12-18')])
+    old = (read, rows)
+    todo, why = plan(again, old)
+    expect([o['number'] for o in todo] == [104, 105], 'a later build reads the text of the orders published on or after the day the last one ended, and no other')
+    expect([o['number'] for o in plan(again, old, full=True)[0]] == [100, 101, 102, 103, 104, 105] and [o['number'] for o in plan(again, None)[0]] == [100, 101, 102, 103, 104, 105], 'a first build, or --full, reads every order')
+    expect(len(plan(again, (dict(read, **{'from': '2018-01-01'}), rows))[0]) == 6, 'a file that starts earlier or later than FROM is read again in full')
+    changed = [dict(r) for r in base]
+    changed[0]['executive_order_notes'] = 'Revoked by: EO 105, December 18, 2025'
+    changed.append(rec(105, 'Safeguarding Machine Learning Systems', '2025-12-16', '2025-12-18'))
+    nl = parse_listing(changed)
+    read2, rows2 = assemble(nl, old, {105: (names_ai_in_title(nl[-1]['title']), 0)})
+    expect([r['id'] for r in rows2] == ['eo-105', 'eo-101', 'eo-100'], 'a new order about AI is listed, and the orders read before keep their place without being read again')
+    expect(rows2[-1]['outcome'] == 'Revoked by Executive Order 105 (December 18, 2025)' and rows2[-1]['mentions'] == rows[1]['mentions'], 'an old order\'s status is read afresh from the listing and its count is the file\'s own')
+    expect(read2['latest'] == {'number': 105, 'published': '2025-12-18'} and read2['orders'] == 6, '`read` moves on with the listing')
+    expect(serialize(read2, rows2) != serialize(read, rows), 'a new order or a new status changes the file')
+
+    # ---- the file: written, read back, and checked
+    text = serialize(read2, rows2)
+    back = parse_file(text)
+    expect(back == (read2, rows2) and serialize(*back) == text, 'the file reads back as the same rows, and writing them again gives the same text')
+    expect(text.startswith('/* data/executive-orders.js') and text.count('const EXECUTIVE_ORDERS = [') == 1 and all(ord(c) < 128 for c in text), 'the file starts with its header, declares the array once and is plain ASCII')
+    expect(validate(read2, rows2) == [], 'a good file passes check')
+    expect(any('descending' in p for p in validate(read, list(reversed(rows)))), 'rows out of order fail check')
+    expect(any('twice' in p for p in validate(read, [rows[0], dict(rows[0])])), 'a row twice fails check')
+    expect(any('should not be listed' in p for p in validate(read, [dict(rows[1], inTitle=False, mentions=THRESHOLD - 1)])), 'a row that the rule would not list fails check')
+    expect(any('federalregister.gov' in p for p in validate(read, [dict(rows[0], url='https://example.org/eo')])), 'a link that is not federalregister.gov fails check')
+    expect(any('keys' in p for p in validate(read, [dict(rows[0], extra='x')])), 'a row with a key of its own (a hand edit) fails check')
+    expect(any('status' in p for p in validate(read, [dict(rows[0], outcome='')])), 'a row with no status fails check')
+    expect(any('title' in p for p in validate(read, [dict(rows[0], title='Advancing AI Education')])), 'a title that does not start "Executive Order N: " fails check')
+    expect(any('READ' in p for p in validate(dict(read, orders=0), rows)), 'a count of orders read smaller than the orders listed fails check')
+    for broken in (text.replace('const EXECUTIVE_ORDERS = [', 'const EXECUTIVE_ORDERS_X = ['), text.replace('/* data/executive-orders.js', '/* something else'), text.replace('"eo-105"', '"eo-105')):
+        try:
+            parse_file(broken)
+            expect(False, 'a file that is not what the tool writes stops the read')
+        except Abort:
+            expect(True, 'a file that is not what the tool writes stops the read')
+
+    # ---- a whole build, with a Federal Register of canned pages
+    import contextlib
+    import io
+    served, hits = {}, []
+    def canned(url):
+        hits.append(url)
+        if url.startswith(API):
+            return json.dumps({'count': len(served['list']), 'total_pages': 1, 'results': served['list']}).encode()
+        if url in served['text']:
+            return served['text'][url].encode()
+        raise Abort(f'{url}: HTTP 404')
+    with tempfile.TemporaryDirectory() as tmp:
+        path, cache = os.path.join(tmp, 'data', 'executive-orders.js'), os.path.join(tmp, 'cache')
+        served['list'] = [dict(r) for r in base]
+        served['text'] = {f'https://example.test/text/{n}.txt': t for n, t in texts.items()}
+        quiet, nap = io.StringIO(), []
+        build(get=canned, path=path, cache=cache, sleep=nap.append, pause=0.25, out=lambda s: quiet.write(s + '\n'))
+        first = open(path, encoding='utf-8').read()
+        expect([h for h in hits if h.startswith('https://example.test')] and len([h for h in hits if h.startswith('https://example.test')]) == 5 and nap == [0.25] * 5,
+               'a first build reads the text of every order, with a pause after each request')
+        expect(parse_file(first)[1] and [r['id'] for r in parse_file(first)[1]] == ['eo-101', 'eo-100'] and sorted(os.listdir(cache)) == ['100.txt', '101.txt', '102.txt', '103.txt', '104.txt'], 'it wrote the listed orders and kept every text it read in the cache')
+        hits.clear()
+        nap.clear()
+        build(get=canned, path=path, cache=None, sleep=nap.append, out=lambda s: None)
+        expect(len([h for h in hits if h.startswith('https://example.test')]) == 1 and open(path, encoding='utf-8').read() == first, 'a second build the same day reads only the one order published on the last day, and leaves the file as it was, byte for byte')
+        served['list'][0]['executive_order_notes'] = 'Revoked by: EO 105, December 18, 2025'
+        served['list'].append(rec(105, 'Safeguarding Machine Learning Systems', '2025-12-16', '2025-12-18'))
+        served['text']['https://example.test/text/105.txt'] = 'ok'
+        hits.clear()
+        build(get=canned, path=path, sleep=lambda s: None, out=lambda s: None)
+        now = parse_file(open(path, encoding='utf-8').read())
+        expect([h for h in hits if h.startswith('https://example.test')] == ['https://example.test/text/104.txt', 'https://example.test/text/105.txt'] and [r['id'] for r in now[1]] == ['eo-105', 'eo-101', 'eo-100']
+               and now[1][2]['outcome'].startswith('Revoked by Executive Order 105'), 'a build after a new order reads that order and the last day\'s, lists the new one, and brings an old order\'s status up to date from the listing alone')
+        before = open(path, encoding='utf-8').read()
+        served['list'] = served['list'][:3]
+        try:
+            build(get=canned, path=path, sleep=lambda s: None, out=lambda s: None)
+            expect(False, 'a listing with fewer orders than were read stops the build')
+        except Abort as e:
+            expect('fewer' in str(e) and open(path, encoding='utf-8').read() == before, 'a listing with fewer orders than were read stops the build, and the file is as it was')
+        served['list'] = [dict(r) for r in base] + [rec(105, 'Safeguarding Machine Learning Systems', '2025-12-16', '2025-12-18'), rec(106, 'Training Machine Learning Models', '2025-12-20', '2025-12-22')]
+        try:
+            build(get=canned, path=path, sleep=lambda s: None, out=lambda s: None)
+            expect(False, 'a text the Federal Register will not give stops the build')
+        except Abort as e:
+            expect('404' in str(e) and open(path, encoding='utf-8').read() == before, 'a text the Federal Register will not give stops the build, and the file is as it was')
+        empty = os.path.join(tmp, 'empty.js')
+        served['list'] = []
+        try:
+            build(get=canned, path=empty, sleep=lambda s: None, out=lambda s: None)
+            expect(False, 'an empty listing stops the build')
+        except Abort:
+            expect(not os.path.exists(empty), 'an empty listing stops the build, and no file is written')
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            passed, missing = cmd_check(path), cmd_check(os.path.join(tmp, 'nope.js'))
+        expect(passed == 0 and missing == 1, 'check passes the file the build wrote and fails a file that is not there')
+
+    # ---- patience with a client the Federal Register slows down
+    class Fake429(urllib.error.HTTPError):
+        def __init__(self, code, retry=None):
+            super().__init__('u', code, 'x', {'Retry-After': retry} if retry else {}, None)
+    calls, naps = [], []
+    real_open = urllib.request.urlopen
+    try:
+        script = [Fake429(429, '7'), Fake429(503), 'ok']
+        class Resp:
+            def __enter__(self_): return self_
+            def __exit__(self_, *a): return False
+            def read(self_): return b'body'
+        def fake_open(req, timeout=0):
+            calls.append(req.full_url)
+            step = script.pop(0)
+            if isinstance(step, Exception):
+                raise step
+            return Resp()
+        urllib.request.urlopen = fake_open
+        body = http_get('https://www.federalregister.gov/x', sleep=naps.append)
+        expect(body == b'body' and len(calls) == 3 and naps == [7, 16], 'a 429 is waited out for as long as the Federal Register says (Retry-After), a 503 by a doubling pause, and the third try gets the page')
+        script[:] = [Fake429(404)]
+        try:
+            http_get('https://www.federalregister.gov/y', sleep=naps.append)
+            expect(False, 'a 404 stops the build at once')
+        except Abort as e:
+            expect('404' in str(e), 'a 404 stops the build at once, without waiting')
+        script[:] = [Fake429(429)] * TRIES
+        naps.clear()
+        try:
+            http_get('https://www.federalregister.gov/z', sleep=naps.append)
+            expect(False, 'a Federal Register that keeps saying 429 stops the build')
+        except Abort as e:
+            expect('gave up' in str(e) and len(naps) == TRIES, 'a Federal Register that keeps saying 429 stops the build after the tries it allows')
+    finally:
+        urllib.request.urlopen = real_open
+
+    return len(results), [what for ok, what in results if not ok]
+
+
+def cmd_selftest():
+    n, problems = _selftest()
+    if problems:
+        print(f'selftest: {len(problems)} of {n} checks failed:', file=sys.stderr)
+        for p in problems:
+            print('  - ' + p, file=sys.stderr)
+        return 1
+    print(f'  ok  {n} checks')
+    return 0
+
+
+def main(argv):
+    ap = argparse.ArgumentParser(prog='orders.py', description=__doc__.split('\n\n')[0], formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = ap.add_subparsers(dest='cmd')
+    sub.add_parser('check', help='validate data/executive-orders.js (no network)')
+    sub.add_parser('selftest', help="the tool's own tests (no network)")
+    b = sub.add_parser('build', help='read the Federal Register and rewrite data/executive-orders.js (the sync runs this; scratch copies only)')
+    b.add_argument('--cache', help='a folder that keeps each order\'s text (DIR/<number>.txt), so a second --full build reads nothing again')
+    b.add_argument('--full', action='store_true', help='read every order\'s text again, not only the new ones')
+    args = ap.parse_args(argv)
+    if args.cmd == 'check':
+        return cmd_check()
+    if args.cmd == 'selftest':
+        return cmd_selftest()
+    if args.cmd == 'build':
+        return cmd_build(args.cache, args.full)
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))
