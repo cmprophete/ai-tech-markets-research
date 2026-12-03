@@ -1046,11 +1046,25 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
   press(pg, all(pg, '.pol-links-tile').find(t => t.dataset.go === B));
   ok('stepping to the policy you came from is a step back: the path gets shorter instead of longer', middle(pg) === F.title[B] && sameList(pathText(pg), [F.title[A], F.title[B]]), `${middle(pg)} | ${pathText(pg)}`);
 
-  // A walk along the links that never steps straight back: the first neighbour that is not the policy just left (the data has no dead end in 14 steps; the check says so if it ever has).
+  // A walk along the links that never steps straight back. Each step takes the first neighbour that is not the policy just left AND from which the walk can
+  // still go on for the steps that are left (goOn). "The first neighbour that is not the policy just left" is not enough: it can be a policy linked to
+  // nothing else, a dead end that a longer walk goes round, and which policies those are moves with the cards (the Sheet archived two cards on 2026-12-03 and the
+  // first neighbour of the starting policy became one). The check still says so when no such walk exists at all.
+  const goOn = (() => {
+    const memo = new Map();
+    const f = (cur, prev, n) => {
+      if (n === 0) return true;
+      const key = `${cur}|${prev}|${n}`;
+      if (!memo.has(key)) memo.set(key, near(cur).some(x => x !== prev && f(x, cur, n - 1)));
+      return memo.get(key);
+    };
+    return f;
+  })();
   const walk = n => {
     for (let i = 0; i < n; i++) {
-      const before = pathText(pg).slice(-2, -1)[0], t = all(pg, '.pol-links-tile').find(x => x.querySelector('.pol-links-tile-title').textContent !== before);
-      if (!t) throw new Error(`the walk reached a dead end after ${i} steps, at ${middle(pg)}: every neighbour is the policy it came from`);
+      const before = pathText(pg).slice(-2, -1)[0], here = menuValue(pg);
+      const t = all(pg, '.pol-links-tile').find(x => x.querySelector('.pol-links-tile-title').textContent !== before && goOn(x.dataset.go, here, n - i - 1));
+      if (!t) throw new Error(`no walk of ${n} steps that never steps straight back goes on from step ${i}, at ${middle(pg)}`);
       press(pg, t);
     }
   };
@@ -1557,16 +1571,33 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
     });
 
     await section('Refresh on the policy the view opens on, with a path behind it', async () => {
-      const P = near(start).find(p => near(p).some(q => q !== start && q !== p && near(q).includes(start))), Q = P && near(P).find(q => q !== start && q !== P && near(q).includes(start));
-      if (!P || !Q) throw new Error('this check needs three policies that link in a ring with the one the view opens on');
+      // A way out from the policy the view opens on and back to it that never steps straight back (a step straight back shortens the path, which is not what this sets up), the shortest there is, found over
+      // (policy, the one before it). Where the opening policy sits in a ring of three, as it did when this check was written, that ring; where it does not it is a longer way round (out to a ring and back, say), and which it is moves with
+      // the cards: the Sheet archived two on 2026-12-03, the view then opened on another policy, and that one is in no ring of three.
+      const loop = (() => {
+        const queue = [{ cur: start, prev: null, trail: [start] }], seen = new Set();
+        while (queue.length) {
+          const s = queue.shift();
+          for (const x of near(s.cur)) {
+            if (x === s.prev) continue;
+            const trail = s.trail.concat(x);
+            if (x === start && trail.length > 2) return trail;
+            const key = `${x}|${s.cur}`;
+            if (!seen.has(key)) { seen.add(key); queue.push({ cur: x, prev: s.cur, trail }); }
+          }
+        }
+        return null;
+      })();
+      if (!loop) throw new Error('this check needs a way out from the policy the view opens on and back to it that never steps straight back');
+      const pathBefore = loop.slice(0, -1), latest5 = ids => ids.slice(-5).map(id => F.title[id]);   // the path one step before the walk ends; the page shows the latest 5 steps of a path
       const rf = load('index.html', hashFor(start)); await settle(10);
-      press(rf, tileFor(rf, P)); press(rf, tileFor(rf, Q)); press(rf, tileFor(rf, start));
+      loop.slice(1).forEach(id => press(rf, tileFor(rf, id)));
       const long = pathOf(rf).length, before = stepsOf(rf);
       press(rf, rf.d.getElementById('polLinksRefresh'));
       const afterRefresh = [pathOf(rf).length, stepsOf(rf), sameList(trailOf(rf), [start]), rf.w.location.hash];
       rf.w.history.back(); await settle(3);
       ok('Refresh, when the policy in the middle is already the one the view opens on but a path is behind it, shortens the path and rewrites the step instead of adding one (two steps with one address would make Back fire no hashchange and change nothing); Back then goes to the policy before',
-         long === 4 && afterRefresh[0] === 1 && afterRefresh[1] === before && afterRefresh[2] && afterRefresh[3] === hashFor(start) && midOf(rf) === F.title[Q] && sameList(pathOf(rf), [start, P, Q].map(id => F.title[id])) && rf.errors.length === 0, JSON.stringify([long, afterRefresh, midOf(rf), pathOf(rf)]));
+         long === latest5(loop).length && afterRefresh[0] === 1 && afterRefresh[1] === before && afterRefresh[2] && afterRefresh[3] === hashFor(start) && midOf(rf) === F.title[pathBefore[pathBefore.length - 1]] && sameList(pathOf(rf), latest5(pathBefore)) && rf.errors.length === 0, JSON.stringify([long, afterRefresh, midOf(rf), pathOf(rf)]));
     });
 
     await section('no switch while the cards are hidden', async () => {
