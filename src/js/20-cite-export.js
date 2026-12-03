@@ -67,6 +67,11 @@
     return (id && MERGED_POLICY_CATEGORIES[id]) ? { id, label: MERGED_POLICY_CATEGORIES[id] } : null;
   }
 
+  // The four areas in the order the Landscape lists them, as [id, name] pairs: alphabetical by name (the owner, 2026-12-03: "put the policy card categories and policy cards in alphabetical order").
+  // Until then they followed Becky Chao's brief, Economic Security first and Mitigating Harms last, and that order is still the data's: the key order of MERGED_POLICY_CATEGORIES is the one
+  // the Brief tab's four pathways keep (data/agenda-data.js). The sort is here, not in the data, so an area the owner renames takes its new place without anyone having to reorder a list.
+  const policyAreasInOrder = () => Object.entries(MERGED_POLICY_CATEGORIES).sort((a, b) => a[1].localeCompare(b[1]));
+
   // Whether the Google Sheet's policy map tab has marked the policy featured: its id is in the `featured` list of data/policy-map.js, which
   // tools/policy_map.py generates from the tab's `featured` column (2026-11-19, the owner: "whatever's labeled on the google sheet"). That list is
   // the only thing that features a policy: a card carries no flag of its own, and a file with no list, or no file, features none.
@@ -175,9 +180,10 @@
 
       // ── Category rows ────────────────────────────────────────
       // Phase (Repair→Transform) is no longer an axis of the map: the four
-      // merged categories each get a full-width row, in curated order —
-      // Becky's brief order, Economic Security first and Mitigating Harms
-      // last (MERGED_POLICY_CATEGORIES key order, not sorted here).
+      // merged categories each get a full-width row, in alphabetical order
+      // by name (policyAreasInOrder, above; the owner, 2026-12-03). They
+      // followed Becky's brief order, Economic Security first and Mitigating
+      // Harms last, until then; the Brief tab's pathways still do.
       // A merged category with no policies is skipped rather than drawn
       // empty, which is what currently keeps the thin Mitigating Harms row
       // honest as cards get written for it.
@@ -203,7 +209,7 @@
       const drawRows = () => {
         catRows.textContent = '';
 
-        Object.entries(MERGED_POLICY_CATEGORIES).forEach(([mcId, mcLabel]) => {
+        policyAreasInOrder().forEach(([mcId, mcLabel]) => {
           const origCats = mergedToOriginal[mcId] || [];
           // Alphabetical by title within the category.
           const catPolicies = POLICY_DATA
