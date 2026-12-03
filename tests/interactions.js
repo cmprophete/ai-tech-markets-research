@@ -15,19 +15,43 @@ const { load, settle } = require('./dom.js');
 let failed = 0;
 // The Government action tab's masthead, the owner's own words (GOV_COPY in src/js/60-legislation.js): the same in every section, with no count in it.
 const GOV_HEADER = 'What is government doing about AI?';
-const GOV_BLURB = 'A centralized repository of active bills, key cases and enforcement actions about AI, both federal and in the states. Use the switch to see everything together or one kind at a time, and hover a state or choose a place in the Show menu to narrow what you see.';
+const GOV_BLURB = 'A centralized repository of active bills, executive orders, key cases and enforcement actions about AI, both federal and in the states. Use the switch to see everything together or one kind at a time, and hover a state or choose a place in the Show menu to narrow what you see.';   // "executive orders" went into her sentence on 2026-12-03 with the Executive orders section (the sketch she chose from read so); the rest is hers, word for word
 const ok = (name, cond, detail) => {
   console.log((cond ? '  PASS  ' : '  FAIL  ') + name + (cond || !detail ? '' : '\n           ' + detail));
   if (!cond) failed++;
 };
 
 const wait = ms => new Promise(r => setTimeout(r, ms));
-/* data/legislation-actions.js has rows now (the first batch went in on 2026-11-17). A test that wants the Enforcement and Cases sections as they are while the file is empty, or wants its own rows to be the only ones, or
-   is about the bills and does not want the map's card to carry an Enforcement block, loads the page with the real array set aside: it becomes an unused constant and LEGISLATION_ACTIONS is empty. */
+/* data/legislation-actions.js has rows now (the first batch went in on 2026-11-17), and so has data/executive-orders.js (written every day from the Federal Register: 2026-12-03). A test that wants the Executive orders, Enforcement and
+   Cases sections as they are while the files are empty, or wants its own rows to be the only ones, or is about the bills and does not want the map's card to carry a block for them, loads the page with the real arrays set aside:
+   they become unused constants and LEGISLATION_ACTIONS and EXECUTIVE_ORDERS are empty. */
 const noActions = html => {
-  const marker = 'const LEGISLATION_ACTIONS = [';
+  const marker = 'const LEGISLATION_ACTIONS = [', orders = 'const EXECUTIVE_ORDERS = [';
   if (!html.includes(marker)) throw new Error('data/legislation-actions.js no longer declares LEGISLATION_ACTIONS as an array literal: noActions cannot set the real rows aside');
-  return html.replace(marker, 'const LEGISLATION_ACTIONS = []; const __REAL_ACTIONS = [');
+  if (!html.includes(orders)) throw new Error('data/executive-orders.js no longer declares EXECUTIVE_ORDERS as an array literal: noActions cannot set the real orders aside');
+  return html.replace(marker, 'const LEGISLATION_ACTIONS = []; const __REAL_ACTIONS = [').replace(orders, 'const EXECUTIVE_ORDERS = []; const __REAL_ORDERS = [');
+};
+/* Executive orders are the third kind of row (kind "order", added 2026-12-03) and have a file of their own: tools/orders.py writes data/executive-orders.js every day from the Federal Register, there is no Sheet tab for them and nothing in it is
+   entered by hand (the owner: "it should be automatic and synced from the data sources"). The real file has rows, so the checks that need the Executive orders section empty, or orders whose count and order do not move when the daily sync adds
+   one, load the page with the real rows set aside (noActions) and put these in: invented ones, in the shape the Federal Register's rows have (made-up numbers, example.org links; no `asOf` and no `uses`, because an order's topics are worked out
+   from its title), with two rows of the other kinds beside them (EO_OTHER). withRows loads the page with exactly the rows given in the array at load, each in the file its kind belongs to, and EO_READ as the record of how far the Federal Register was read. */
+const EO_READ = { source: 'Federal Register', from: '2019-01-01', latest: { number: 90003, published: '2026-03-04' }, orders: 40 };
+const EO_FIX = [
+  { id: 'eo-90003', kind: 'order', level: 'federal', body: 'President Test Two', date: '2026-03-01', title: 'Executive Order 90003: Protecting Children From Chatbots', what: 'Published in the Federal Register on March 4, 2026 (91 FR 1003).', outcome: 'No revocation recorded', url: 'https://www.federalregister.gov/documents/2026/03/04/2026-00003/protecting-children-from-chatbots', inTitle: true, mentions: 14 },
+  { id: 'eo-90002', kind: 'order', level: 'federal', body: 'President Test One', date: '2025-06-10', title: 'Executive Order 90002: Advancing Artificial Intelligence Education', what: 'Published in the Federal Register on June 13, 2025 (90 FR 1002).', outcome: 'Amended by Executive Order 90003 (March 1, 2026)', url: 'https://example.org/eo/90002', inTitle: true, mentions: 31 },
+  { id: 'eo-90001', kind: 'order', level: 'federal', body: 'President Test One', date: '2025-01-23', title: 'Executive Order 90001: An Earlier Order', what: 'Published in the Federal Register on January 28, 2025 (90 FR 1001).', outcome: 'Revoked by Executive Order 90002 (June 10, 2025)', url: 'javascript:alert(1)', inTitle: false, mentions: 11 },
+];
+const EO_OTHER = [
+  { id: 'zz-enf-ny', kind: 'enforcement', level: 'state', state: 'NY', body: 'New York Attorney General', date: '2026-04-02', title: 'New York and Sample Inc.', uses: ['consumer'], what: 'Alleged that a thing was done.', outcome: 'Lawsuit', asOf: '2026-11-17', url: 'https://example.org/enf/1' },
+  { id: 'zz-case-fed', kind: 'case', level: 'federal', body: 'U.S. District Court, N.D. Cal.', date: '2025-05-16', title: 'Roe v. Example', uses: ['work', 'bias'], what: 'A collective action was conditionally certified.', outcome: 'Ruling', asOf: '2026-11-17', url: 'https://example.org/court/1' },
+];
+const withRows = rows => html => {
+  const readLine = /const EXECUTIVE_ORDERS_READ = \{[^\n]*\};/;
+  if (!readLine.test(html)) throw new Error('data/executive-orders.js no longer declares EXECUTIVE_ORDERS_READ on one line: withRows cannot stand in for it');
+  return noActions(html)
+    .replace('const LEGISLATION_ACTIONS = []', () => 'const LEGISLATION_ACTIONS = ' + JSON.stringify(rows.filter(a => a.kind !== 'order')))
+    .replace('const EXECUTIVE_ORDERS = []', () => 'const EXECUTIVE_ORDERS = ' + JSON.stringify(rows.filter(a => a.kind === 'order')))
+    .replace(readLine, () => 'const EXECUTIVE_ORDERS_READ = ' + JSON.stringify(EO_READ) + ';');
 };
 const click = (w, d, id) => {
   const el = d.getElementById(id);
@@ -56,18 +80,18 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   }
 }
 
-/* ── Government action: one tab, four sections ───────────────────────────────────────────────────────────────────
-   The nav has ONE tab for Legislation, Enforcement, Cases and All (until 2026-11-17 they were two tabs, Enforcement and Legislation; the owner preferred one; All, which holds everything, was added on 2026-11-18). Under the
-   masthead a switch moves between the four sections, each a view of its own with an address of its own (#all, #cases, #enforcement, #legislation); the nav tab stays marked for all four, the open section is pressed in the switch,
-   and the tab opens the section that was open last, Legislation at first (the owner, 2026-11-24; All from 2026-11-18). The switch is there for the four sections only. */
+/* ── Government action: one tab, five sections ───────────────────────────────────────────────────────────────────
+   The nav has ONE tab for Legislation, Executive orders, Enforcement, Cases and All (until 2026-11-17 they were two tabs, Enforcement and Legislation; the owner preferred one; All, which holds everything, was added on 2026-11-18, and Executive orders on 2026-12-03, when the owner chose a section of their own for them: "Own section"). Under the
+   masthead a switch moves between the five sections, each a view of its own with an address of its own (#all, #cases, #enforcement, #orders, #legislation); the nav tab stays marked for all five, the open section is pressed in the switch,
+   and the tab opens the section that was open last, Legislation at first (the owner, 2026-11-24; All from 2026-11-18). The switch is there for the five sections only. */
 {
   const { w, d } = load('index.html', '#about');
-  const SECTIONS = [['govSwitchLegislation', 'legislation', '#legislation'], ['govSwitchEnforcement', 'enforcement', '#enforcement'], ['govSwitchCases', 'cases', '#cases'], ['govSwitchAll', 'all', '#all']];   // the switch's order: Legislation, Enforcement, Cases, then All (the owner, 2026-11-23)
+  const SECTIONS = [['govSwitchLegislation', 'legislation', '#legislation'], ['govSwitchOrders', 'orders', '#orders'], ['govSwitchEnforcement', 'enforcement', '#enforcement'], ['govSwitchCases', 'cases', '#cases'], ['govSwitchAll', 'all', '#all']];   // the switch's order: Legislation, Executive orders (2026-12-03), Enforcement, Cases, then All (the owner, 2026-11-23)
   const nav = d.getElementById('viewGovernment'), pressed = () => SECTIONS.filter(([id]) => d.getElementById(id).getAttribute('aria-pressed') === 'true').map(([id]) => id).join();
   // the switch is in the toolbar of the Government action area, so it shows when no ancestor is hidden: 'none' while another tab is open, 'block' on the three sections
   const shown = () => { for (let n = d.getElementById('govSwitch'); n && n !== d.body; n = n.parentElement) if (w.getComputedStyle(n).display === 'none') return 'none'; return 'block'; };
-  ok('the switch has four buttons in the owner\'s order, Legislation, Enforcement, Cases and then All last (2026-11-23), and it is hidden, with none pressed, while another tab is open',
-     [...d.querySelectorAll('#govSwitch .pol-subview-btn')].map(b => b.textContent.trim()).join() === 'Legislation,Enforcement,Cases,All' && pressed() === '' && shown() === 'none', shown());
+  ok('the switch has five buttons in the owner\'s order, Legislation, Executive orders (2026-12-03), Enforcement, Cases and then All last (2026-11-23), and it is hidden, with none pressed, while another tab is open',
+     [...d.querySelectorAll('#govSwitch .pol-subview-btn')].map(b => b.textContent.trim()).join() === 'Legislation,Executive orders,Enforcement,Cases,All' && pressed() === '' && shown() === 'none', shown());
   for (const [id, view, hash] of SECTIONS) {
     click(w, d, id);
     ok(`the ${view} section opens from the switch: its view, its address, its button pressed, the switch showing, and the one nav tab, Enforcement and Legislation, marked and labelling the panel`,
@@ -76,7 +100,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
        `${bodyView(d)} ${w.location.hash} ${pressed()}`);
     ok(`the ${view} section has the tab's masthead, and it asks a question`, d.getElementById('headerTabDescLede').textContent.trim().endsWith('?'), d.getElementById('headerTabDescLede').textContent);
   }
-  ok('the four sections share one header: the same question in every section (the owner, 2026-11-18: no different header and blurb for each view)', new Set(SECTIONS.map(([id]) => (click(w, d, id), d.getElementById('headerTabDescLede').textContent.trim()))).size === 1);
+  ok('the five sections share one header: the same question in every section (the owner, 2026-11-18: no different header and blurb for each view)', new Set(SECTIONS.map(([id]) => (click(w, d, id), d.getElementById('headerTabDescLede').textContent.trim()))).size === 1);
   click(w, d, 'govSwitchCases'); click(w, d, 'viewPolicy');
   ok('leaving the tab unmarks it and hides the switch', !nav.classList.contains('active') && shown() === 'none', shown());
   click(w, d, 'viewGovernment');
@@ -88,7 +112,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
 
 /* ── the grouped nav and the front page ───────────────────────────────────
    The header nav is three labelled groups: Research (Fact Bank, Papers: alphabetical), Policy (Brief, then Landscape) and
-   Government action (ONE tab, labelled Enforcement and Legislation above the group label (it read Legislation and Enforcement on 2026-11-23, when her reviewers asked for Legislation first, and the owner put it back on 2026-11-24); it holds Legislation, Enforcement, Cases and All, which were two tabs, Enforcement and Legislation,
+   Government action (ONE tab, labelled Enforcement and Legislation above the group label (it read Legislation and Enforcement on 2026-11-23, when her reviewers asked for Legislation first, and the owner put it back on 2026-11-24); it holds Legislation, Executive orders, Enforcement, Cases and All, which were two tabs, Enforcement and Legislation,
    until 2026-11-17, and Legislation was the group of its own from 2026-11-12, when it left Policy). About has no door
    cards: it sets out the three names as sections, each opening with the question it answers and then what the dashboard offers for it. The Research and Policy copy is the owner's own and is
    guarded below; the Government action section (added 2026-11-12 at the owner's request, after the owner asked for About to carry the day's work) is drafted copy for the owner to edit. */
@@ -211,7 +235,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
 
   /* ── the data is whole ── */
   ok('the data is four pathways and eight ideas', A.pathways.length === 4 && ideas.length === 8);
-  ok('the four pathways are the Landscape\'s four areas, in the Landscape\'s order (the pathways of the brief, in its order)', A.pathways.map(p => p.area).join() === AREAS.join(), A.pathways.map(p => p.area).join() + ' vs ' + AREAS.join());
+  ok('the four pathways are the four areas, in the brief\'s own order, which is the key order of MERGED_POLICY_CATEGORIES (the Landscape has listed the areas alphabetically since 2026-12-03, and the Brief keeps Becky Chao\'s order)', A.pathways.map(p => p.area).join() === AREAS.join(), A.pathways.map(p => p.area).join() + ' vs ' + AREAS.join());
   const ids = [...A.pathways.map(p => p.id), ...ideas.map(i => i.id), 'sources'];
   ok('every section id is unique and plain (lower-case letters, digits and hyphens), so each can be an address', new Set(ids).size === ids.length && ids.every(i => /^[a-z0-9-]+$/.test(i)), ids.join());
   ok('each idea\'s opening line, shown while it is closed, is the start of its first paragraph, word for word', ideas.every(i => noMarks(i.blocks[0].p).startsWith(i.lede)), ideas.filter(i => !noMarks(i.blocks[0].p).startsWith(i.lede)).map(i => i.id).join());
@@ -437,12 +461,12 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   }
 }
 
-/* ── Enforcement and Cases: the placeholders, while data/legislation-actions.js has no row of their kind ─────────────────────
+/* ── Executive orders, Enforcement and Cases: the placeholders, while their file has no row of their kind ─────────────────────
    Each section opens, asks its question, says it is coming, and shows one note: nothing is here yet, with a link to Legislation (#legislation). Nothing is behind it, and it does not ask for the bills file.
-   The real file has rows now, so the page is loaded with them set aside (noActions): this is the state the sections are in for as long as the file is empty, and the state a section goes back to if every row
-   of its kind is taken out. */
+   The real files (data/legislation-actions.js and data/executive-orders.js) have rows now, so the page is loaded with them set aside (noActions): this is the state the sections are in for as long as their files are empty, and the
+   state a section goes back to if every row of its kind is taken out. */
 {
-  const ASK = [['enforcement', 'Enforcement actions', 'enforcement actions', 'govSwitchEnforcement', 'Government action: Enforcement view'], ['cases', 'Key cases', 'key cases', 'govSwitchCases', 'Government action: Cases view']];
+  const ASK = [['enforcement', 'Enforcement actions', 'enforcement actions', 'govSwitchEnforcement', 'Government action: Enforcement view'], ['cases', 'Key cases', 'key cases', 'govSwitchCases', 'Government action: Cases view'], ['orders', 'Executive orders', 'executive orders', 'govSwitchOrders', 'Government action: Executive orders view']];
   for (const [route, What, what, switchId, announce] of ASK) {
     const { w, d } = load('index.html', '#' + route, { transform: noActions });
     ok(`#${route} opens the ${route} view`, bodyView(d) === route, `body view was ${bodyView(d)}`);
@@ -521,6 +545,17 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const dashed = real.filter(a => /[\u2013\u2014]/.test([a.title, a.body, a.what, a.outcome, a.status].join(' '))).map(a => a.id);
   ok('no row uses an em-dash or an en-dash (the repo\'s style rule for page copy)', dashed.length === 0, dashed.join(', '));
 
+  // the guard on the real executive orders (data/executive-orders.js: written every day by tools/orders.py from the Federal Register, with a record of how far it has read); `tools/orders.py check` is the strict one, this is what the page needs
+  const realOrders = JSON.parse(w.eval('JSON.stringify(__REAL_ORDERS)')), realRead = JSON.parse(w.eval('JSON.stringify(EXECUTIVE_ORDERS_READ)')), isoDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
+  const incompleteOrders = realOrders.filter(a => !(/^eo-\d+$/.test(a.id) && a.kind === 'order' && a.level === 'federal' && !a.state && /^President \S/.test(a.body) && isoDay(a.date) && a.title.startsWith(`Executive Order ${a.id.slice(3)}: `) &&
+    /^Published in the Federal Register on /.test(a.what) && a.outcome && /^https:\/\/www\.federalregister\.gov\//.test(a.url) && typeof a.inTitle === 'boolean' && Number.isInteger(a.mentions) && !a.uses && !a.asOf)).map(a => a.id);
+  ok('every executive order in its file is complete, and is the President\'s: an id made of its number, a level of federal and no state, who signed it, the day, a title that starts with its number, where it was published, its status, a link to its entry on federalregister.gov, and how it came to be listed (in its title, or how often its text names AI)',
+     realOrders.length > 0 && incompleteOrders.length === 0 && new Set(realOrders.map(a => a.id)).size === realOrders.length, incompleteOrders.join(', '));
+  ok('and the record of how far the Federal Register was read is whole: the source, the first day, the last order read (its number and the day it was published) and how many orders were read in all, no fewer than are listed',
+     realRead.source === 'Federal Register' && isoDay(realRead.from) && !!realRead.latest && Number.isInteger(realRead.latest.number) && isoDay(realRead.latest.published) && Number.isInteger(realRead.orders) && realRead.orders >= realOrders.length, JSON.stringify(realRead));
+  const dashedOrders = realOrders.filter(a => /[\u2013\u2014]/.test(a.what)).map(a => a.id);
+  ok('the words we compose for an order (where it was published) use no em-dash or en-dash (the repo\'s style rule for page copy; the Federal Register\'s own title and notes are quoted as they come)', dashedOrders.length === 0, dashedOrders.join(', '));
+
   // with no rows
   ok('with no rows the section is still the placeholder: the note shows and the list is hidden', !d.getElementById('enfPlaceholder').hidden && d.getElementById('enfLive').hidden);
   fire(d.querySelector('#legMap path[data-state="TX"]'), 'mouseover');
@@ -572,9 +607,9 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
 
   // the Show menu and the shared place
   const opt = v => [...place.options].find(o => o.value === v);
-  ok('the Show menu is one menu for the four sections, with Federal named for the body each is about: the federal agencies and courts here, Congress on Legislation, all three on All',
+  ok('the Show menu is one menu for the five sections, with Federal named for the body each is about: the federal agencies and courts here, Congress on Legislation, the President on Executive orders, all four on All',
      opt('federal').textContent === 'Federal (agencies and courts)' && opt('TX').textContent === 'Texas' && (goto('govSwitchLegislation'), opt('federal').textContent === 'Federal (Congress)') &&
-     (goto('govSwitchAll'), opt('federal').textContent === 'Federal (Congress, agencies and courts)') && (goto('govSwitchCases'), opt('federal').textContent === 'Federal (agencies and courts)') && (goto('govSwitchEnforcement'), opt('federal').textContent === 'Federal (agencies and courts)'), [...place.options].slice(0, 3).map(o => o.textContent).join(' | '));
+     (goto('govSwitchAll'), opt('federal').textContent === 'Federal (Congress, President, agencies and courts)') && (goto('govSwitchOrders'), opt('federal').textContent === 'Federal (President)') && (goto('govSwitchCases'), opt('federal').textContent === 'Federal (agencies and courts)') && (goto('govSwitchEnforcement'), opt('federal').textContent === 'Federal (agencies and courts)'), [...place.options].slice(0, 3).map(o => o.textContent).join(' | '));
   change(place, 'TX');
   ok('choosing Texas narrows the list to Texas (its one action), shows Clear, and the address says so',
      secs().map(titleOf).join('|') === 'Texas · 1 enforcement action' && idsOf(secs()[0]) === 'zz-tx-1' && d.getElementById('legReset').classList.contains('is-on') && w.location.hash === '#enforcement/texas', secs().map(titleOf).join('|') + ' ' + w.location.hash);
@@ -661,8 +696,8 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   fire(d.getElementById('legMapBox'), 'mouseleave'); await wait(520);
   ok('the card for the whole country counts everything, kind by kind, and has no link: it is not a place, and the lists below are in full', /United States/.test(card()) && /2 key cases, federal and in the states\./.test(card()) && /3 enforcement actions, federal and in the states\./.test(card()) && kindLinks() === '', card() + ' | ' + kindLinks());
   change(legSel, 'federal');
-  ok('the card for Federal on All names both bodies, Congress and the federal agencies and courts, and counts the agencies\' and courts\' rows in a block for each kind, each with its link',
-     /Federal \(Congress, agencies and courts\)/.test(card()) && /Bills in Congress/.test(card()) && /Key cases\s*1 key case\./.test(card()) && /Enforcement actions\s*2 enforcement actions\./.test(card()) && kindLinks() === 'case,enforcement', card() + ' | ' + kindLinks());
+  ok('the card for Federal on All names every federal body, Congress, the President and the federal agencies and courts, and counts their rows in a block for each kind, each with its link',
+     /Federal \(Congress, President, agencies and courts\)/.test(card()) && /Bills in Congress/.test(card()) && /Key cases\s*1 key case\./.test(card()) && /Enforcement actions\s*2 enforcement actions\./.test(card()) && kindLinks() === 'case,enforcement', card() + ' | ' + kindLinks());
 
   // All's page: the bills, then the key cases and the enforcement actions, narrowed together by the bills' own search and chips, by the place and by the Sort menu
   fire(d.getElementById('legReset'), 'click');
@@ -682,7 +717,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const mastOf = () => d.getElementById('headerTabDescLede').textContent.trim() + ' | ' + mast();
   const seenMasts = ['govSwitchAll', 'govSwitchCases', 'govSwitchEnforcement', 'govSwitchLegislation', 'govSwitchAll'].map(sid => (goto(sid), mastOf()));
   ok('every section has the same header and the same blurb, whichever is open: one masthead for the tab (the owner, 2026-11-18)', new Set(seenMasts).size === 1 && /^What is government doing about AI\? \| /.test(seenMasts[0]), seenMasts.join('\n'));
-  ok('the legend counts the three together, as items, and says so', /Items are the bills, key cases and enforcement actions, counted together/.test(d.getElementById('legLegend').textContent) && /Federal items, not on the map/.test(d.getElementById('legLegend').textContent) && !/Federal bills/.test(d.getElementById('legLegend').textContent));
+  ok('the legend counts the kinds together, as items, and says so', /Items are the bills, executive orders, key cases and enforcement actions, counted together/.test(d.getElementById('legLegend').textContent) && /Federal items, not on the map/.test(d.getElementById('legLegend').textContent) && !/Federal bills/.test(d.getElementById('legLegend').textContent));
   const bar = d.getElementById('legSearch');
   bar.value = 'chatbot'; bar.dispatchEvent(new w.Event('input', { bubbles: true })); await wait(260);
   ok('the bills\' search narrows the lists too: "chatbot" leaves the one enforcement action about chatbots and no key case, and the result line says so',
@@ -752,6 +787,154 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   ok('and turning one list\'s page leaves the other alone', idsOf(secs()[1]) === 'zz-pg-2,zz-pg-1' && idsOf(secs()[0]) === 'zz-ca-1,zz-case-1', idsOf(secs()[1]));
   w.eval("for (let i = LEGISLATION_ACTIONS.length - 1; i >= 0; i--) if (/^zz-pg-/.test(LEGISLATION_ACTIONS[i].id)) LEGISLATION_ACTIONS.splice(i, 1)");
   refresh();
+})();
+
+/* ── Executive orders: a section of its own (the owner, 2026-12-03: "Own section"), read from the Federal Register (the owner, the same day: "it should be automatic and synced from the data sources") ──────────────────────
+   An executive order is not an enforcement action or a case: a President signed it, it has a number, and a later order can revoke it. So it has a section of its own, second in the switch, with its own address (#orders,
+   #orders/federal, #orders/texas), its own count and its own columns (Date signed, Signed by, Order, Status, Source), and it is never added to the others' counts. Its rows are not kept by hand and are not in the Sheet: tools/orders.py writes
+   data/executive-orders.js every day from the Federal Register, and only the President's orders are in it (no single official source lists governors'). The real file has rows, so the first checks load the page with them set aside and put
+   orders of our own in (EO_FIX: invented, in the shape the Federal Register's rows have, with example.org links), and what they count does not move when the daily sync adds an order; the last ones read the real file as it ships. */
+(async () => {
+  const { w, d } = load('index.html', '#orders', { transform: withRows(EO_FIX.concat(EO_OTHER)) });
+  await settle(10);
+  const fire = (el, type) => el.dispatchEvent(new w.MouseEvent(type, { bubbles: true }));
+  const change = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const goto = id => fire(d.getElementById(id), 'click');
+  const id = x => d.getElementById(x);
+  const secs = () => [...d.querySelectorAll('#enfLists section')];
+  const titleOf = s => s.querySelector('.leg-section-title').textContent.trim();
+  const idsOf = s => [...s.querySelectorAll('tbody tr:not(.leg-empty-row)')].map(r => r.dataset.id).join();
+  const card = () => id('legPanel').textContent.replace(/\s+/g, ' ').trim();
+  const mast = () => id('headerTabDescText').textContent;
+  const place = id('legStateSelect');
+  const pills = () => [...d.querySelectorAll('#enfTopicPills button[data-topic]')];
+  const heads = () => [...d.querySelectorAll('#enfLists thead th')].map(t => t.textContent.trim()).join();
+  const legendItems = () => [...d.querySelectorAll('#legLegend .leg-legend-item')].map(i => i.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+  const shadedNow = () => [...d.querySelectorAll('#legMap path.leg-state')].filter(p => /fill-b/.test(p.getAttribute('class'))).map(p => p.dataset.state).sort().join();
+  const labelsNow = () => [...d.querySelectorAll('#legPanel .leg-block .leg-label')].map(x => x.textContent).join();
+  const kindLinks = () => [...d.querySelectorAll('#legPanel .leg-more-link[data-kind]')].map(b => b.dataset.kind).join();
+  const NOT_GOV = 'Only the President\'s orders are listed: no single official source lists governors\' orders.';
+
+  // the section, and its list
+  ok('#orders opens the Executive orders section: its view, its address, its own button pressed in the switch, the one nav tab marked, and the screen reader told the section by name',
+     bodyView(d) === 'orders' && w.location.hash === '#orders' && id('govSwitchOrders').getAttribute('aria-pressed') === 'true' && id('viewGovernment').classList.contains('active') && id('viewAnnounce').textContent === 'Government action: Executive orders view',
+     `${bodyView(d)} ${w.location.hash} ${id('viewAnnounce').textContent}`);
+  ok('with orders in the file it is a list, not the placeholder: the note goes, and the list, the Show menu and the filter bar show; the tab\'s masthead is the same words as every section\'s',
+     id('enfPlaceholder').hidden && !id('enfLive').hidden && secs().length === 1 && !!id('enfSearch') && !id('enfTopicPills').hidden && mast() === GOV_BLURB, mast());
+  ok('its one list has its own count, in words of its own, and no enforcement action or case is in it', secs().map(titleOf).join('|') === 'All jurisdictions · 3 executive orders' && !/Roe v\.|New York and Sample/.test(secs()[0].textContent), secs().map(titleOf).join('|'));
+  ok('its columns say what an order has: the day it was signed, who signed it, the order, its status and the source, not the other lists\' Date, Who acted, Matter and Outcome', heads() === 'Date signed,Signed by,Order,Status,Source', heads());
+  ok('the list is newest first, by the day signed', idsOf(secs()[0]) === 'eo-90003,eo-90002,eo-90001', idsOf(secs()[0]));
+  const o1 = d.querySelector('#enfLists tr[data-id="eo-90003"]'), o2 = d.querySelector('#enfLists tr[data-id="eo-90002"]'), o3 = d.querySelector('#enfLists tr[data-id="eo-90001"]');
+  ok('a row gives the day it was signed, who signed it, the order\'s number and name with where it was published and its topics, its status as the Office of the Federal Register records it, and the source as a link to the order\'s own entry there',
+     o1.children[0].textContent === 'March 1, 2026' && o1.children[1].textContent === 'President Test Two' && /Executive Order 90003: Protecting Children From Chatbots/.test(o1.children[2].textContent) && /Published in the Federal Register on March 4, 2026 \(91 FR 1003\)\./.test(o1.children[2].textContent) &&
+     /Topics: Chatbots and companions, Children and teens/.test(o1.children[2].textContent) && o1.children[3].textContent.trim() === 'No revocation recorded' &&
+     o1.children[4].querySelector('a').getAttribute('href') === EO_FIX[0].url && o1.children[4].textContent === 'federalregister.gov', o1.textContent);
+  ok('an order that a later one changed or revoked says so in its status, in the Office\'s own words, and no date "checked" is under it (the daily read is the check, and the note under the list says how far it has got); an order whose title names no topic lists none',
+     o2.children[3].textContent.trim() === 'Amended by Executive Order 90003 (March 1, 2026)' && o3.children[3].textContent.trim() === 'Revoked by Executive Order 90002 (June 10, 2025)' && !/checked/.test(o1.textContent + o2.textContent + o3.textContent) &&
+     !/Topics:/.test(o3.children[2].textContent) && /Topics: Education/.test(o2.children[2].textContent), o2.children[3].textContent + ' | ' + o3.children[3].textContent);
+  ok('a source that is an http(s) address is a link shown as its host, and one that is not (a stale or doctored address) is a dash, not a link', o2.children[4].querySelector('a').getAttribute('href') === 'https://example.org/eo/90002' && o2.children[4].textContent === 'example.org' && !o3.children[4].querySelector('a') && o3.children[4].textContent === '–', o3.children[4].innerHTML);
+  const note = secs()[0].querySelector('.leg-source').textContent;
+  ok('under the table the note says where the list comes from and how far it has been read: the Federal Register, every day; the rule for what is listed; the status as the Office\'s own record, which does not say an order is in force; the President\'s orders only; and the last order read, with the day it was published',
+     /^This list is read from the Federal Register every day/.test(note) && /an order is listed when its title names AI or its text names it at least ten times/.test(note) && /"No revocation recorded" is not a statement that the order is in force/.test(note) &&
+     /Only the President's orders are read, because no single official source lists governors'\./.test(note) && /Last order read: Executive Order 90003, published March 4, 2026\.$/.test(note) && !/kept by hand|checked against/.test(note) &&
+     [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H3,DIV,P.note,NAV', note);
+  ok('the search box, the Sort menu and the result line are named for the orders',
+     id('enfSearch').placeholder === 'Search the executive orders…' && id('enfSearch').getAttribute('aria-label') === 'Search the executive orders' && id('enfSort').getAttribute('aria-label') === 'Sort the executive orders' &&
+     [...id('enfSort').options].map(o => o.textContent).join() === 'Most recent,Oldest,Jurisdiction' && id('enfResultLine').textContent === '3 of 3 executive orders.', id('enfResultLine').textContent);
+  change(id('enfSort'), 'oldest');
+  ok('Sort by Oldest turns the list round', idsOf(secs()[0]) === 'eo-90001,eo-90002,eo-90003', idsOf(secs()[0]));
+  change(id('enfSort'), 'jurisdiction');
+  ok('Sort by Jurisdiction keeps the orders newest first within the one place they have, the President\'s', idsOf(secs()[0]) === 'eo-90003,eo-90002,eo-90001', idsOf(secs()[0]));
+  change(id('enfSort'), 'recent');
+
+  // the map follows the section
+  ok('the map is shaded by this section\'s rows: every order is the President\'s, so no state is shaded, and the legend counts orders (51 places with none, the President\'s three apart), not bills',
+     shadedNow() === '' && legendItems() === 'No orders 51 | Federal orders, not on the map 3' && !/bill|item/.test(legendItems()), legendItems());
+  ok('the line under the map names the Federal Register as the source, read every day, and cites no bills\' feed here', id('legMapSource').textContent === 'Source: the Federal Register, read every day; each order links to its own entry there.' && !/GovInfo|Open States/.test(id('legMapSource').textContent), id('legMapSource').textContent);
+
+  // Federal and the Show menu
+  ok('the Show menu names Federal for the body that signs these: the President', [...place.options].find(o => o.value === 'federal').textContent === 'Federal (President)' && place.options[0].textContent === 'All jurisdictions', [...place.options].slice(0, 3).map(o => o.textContent).join(' | '));
+  change(place, 'federal');
+  ok('choosing Federal lists the President\'s three orders, its title says Federal (President), the address says so, and the card is Federal\'s with a block for the orders and its link',
+     secs().map(titleOf).join('|') === 'Federal (President) · 3 executive orders' && idsOf(secs()[0]) === 'eo-90003,eo-90002,eo-90001' && w.location.hash === '#orders/federal' && id('legPanel').querySelector('.leg-panel-title').textContent === 'Federal (President)' &&
+     labelsNow() === 'Executive orders' && /3 executive orders\./.test(card()) && kindLinks() === 'order', secs().map(titleOf).join('|') + ' ' + w.location.hash + ' ' + card());
+  change(place, 'TX');
+  ok('choosing Texas lists none and says why: only the President\'s orders are listed, because no single official source lists governors\'; the address is #orders/texas, and the card for Texas says so too, with no link',
+     secs().map(titleOf).join('|') === 'Texas · 0 executive orders' && secs()[0].textContent.includes(NOT_GOV) && w.location.hash === '#orders/texas' && /Only the President's orders are listed\./.test(card()) && !/None listed/.test(card()) && kindLinks() === '',
+     secs().map(titleOf).join('|') + ' | ' + card());
+  change(place, 'NY');
+  ok('so does a state that has other kinds of rows: New York has an enforcement action, and still no executive order, with the same reason', secs().map(titleOf).join('|') === 'New York · 0 executive orders' && secs()[0].textContent.includes(NOT_GOV) && /Only the President's orders are listed\./.test(card()) && kindLinks() === '', secs().map(titleOf).join('|') + ' | ' + card());
+  change(place, '');
+
+  // the topics (an order's are worked out from its title, by the bills' own rule)
+  ok('the topic chips are All, then only the topics some order\'s title bears on, in the order of the bills\' topics, with no count on any chip (choosing each leaves one order)',
+     pills().map(b => b.dataset.topic).join() === 'all,education,chatbots,kids' && !pills().some(b => /\d/.test(b.textContent)), pills().map(b => b.dataset.topic).join());
+  fire(pills().find(b => b.dataset.topic === 'chatbots'), 'click');
+  ok('choosing a topic narrows the list and the map\'s count, and the result line says so', secs().map(titleOf).join('|') === 'All jurisdictions · 1 executive order' && id('enfResultLine').textContent === '1 of 3 executive orders.' && idsOf(secs()[0]) === 'eo-90003' && shadedNow() === '' && legendItems() === 'No orders 51 | Federal orders, not on the map 1', secs().map(titleOf).join('|') + ' | ' + legendItems());
+  fire(pills()[0], 'click');
+
+  // the place is one setting for the tab, and the other sections keep their own rows
+  change(place, 'TX');
+  goto('govSwitchEnforcement');
+  ok('the place is shared by the sections: Enforcement is on Texas too (none listed there), under an address of its own, and the orders are not in it', place.value === 'TX' && secs().map(titleOf).join('|') === 'Texas · 0 enforcement actions' && w.location.hash === '#enforcement/texas' && !/President Test/.test(secs()[0].textContent), secs().map(titleOf).join('|') + ' ' + w.location.hash);
+  goto('govSwitchOrders');
+  ok('and coming back to Executive orders is still Texas, with its address', place.value === 'TX' && secs().map(titleOf).join('|') === 'Texas · 0 executive orders' && w.location.hash === '#orders/texas', w.location.hash);
+  change(place, '');
+  ok('Choosing All jurisdictions puts every jurisdiction back, and the address loses the place', place.value === '' && w.location.hash === '#orders' && secs().map(titleOf)[0] === 'All jurisdictions · 3 executive orders', w.location.hash);
+
+  // All: the orders come first among the lists, each list with its own count, never added to the others'
+  goto('govSwitchAll');
+  await settle(10);
+  const order = () => [...d.querySelectorAll('#legBillsSection, #enfLists section')].map(e => e.id || e.dataset.kind).join();
+  const resultLine = () => id('legResultLine').textContent;
+  ok('on All the page holds the bills first, then the executive orders, the key cases and the enforcement actions, each list with its own count',
+     order() === 'legBillsSection,order,case,enforcement' && secs().map(titleOf).join('|') === 'All jurisdictions · 3 executive orders|All jurisdictions · 1 key case|All jurisdictions · 1 enforcement action', order() + ' ' + secs().map(titleOf).join('|'));
+  ok('the result line counts the bills and then each list, on its own and never added together', /, 3 of 3 executive orders, 1 of 1 key case and 1 of 1 enforcement action\.$/.test(resultLine()), resultLine());
+  ok('the legend says what an item is, and the card holds a block for each kind, the orders first after the bills', /Items are the bills, executive orders, key cases and enforcement actions, counted together/.test(id('legLegend').textContent) && labelsNow() === 'Bills,Executive orders,Key cases,Enforcement actions', labelsNow());
+  ok('the card for the whole country counts the orders without saying "federal and in the states" (the list holds only the President\'s), and the other kinds as before; the line under the map names the Federal Register for the orders, and its own list for the others',
+     /3 executive orders\./.test(card()) && !/3 executive orders, federal and in the states/.test(card()) && /1 key case, federal and in the states\./.test(card()) && /Executive orders are read from the Federal Register every day, and each links to its own entry there\./.test(id('legMapSource').textContent), card() + ' | ' + id('legMapSource').textContent);
+  change(place, 'federal');
+  ok('the card for Federal on All names every federal body and counts the President\'s three orders in a block of their own, with its link',
+     /Federal \(Congress, President, agencies and courts\)/.test(card()) && /Executive orders\s*3 executive orders\./.test(card()) && kindLinks().split(',').includes('order'), card() + ' | ' + kindLinks());
+  change(place, 'TX');
+  ok('a place narrows the orders as it narrows the other lists: Texas has none of the three, and the address stays #all', secs().map(titleOf).join('|') === 'Texas · 0 executive orders|Texas · 0 key cases|Texas · 0 enforcement actions' && w.location.hash === '#all', secs().map(titleOf).join('|') + ' ' + w.location.hash);
+  change(place, '');
+
+  // the other kinds with no order: the section stays a placeholder, All has no list or block for orders
+  const other = load('index.html', '#orders', { transform: withRows(EO_OTHER) });
+  await settle(10);
+  const od = other.d, ow = other.w;
+  ok('with rows of the other kinds but no order, Executive orders is still the placeholder (nothing here yet, a link to Legislation), and borrows nobody\'s rows',
+     bodyView(od) === 'orders' && !od.getElementById('enfPlaceholder').hidden && od.getElementById('enfLive').hidden && /nothing is here yet/i.test(od.querySelector('#enforcementArea .placeholder-note').textContent) && od.getElementById('enfPlaceholderWhat').textContent === 'Executive orders', od.getElementById('enfPlaceholderWhat').textContent);
+  od.getElementById('govSwitchAll').dispatchEvent(new ow.MouseEvent('click', { bubbles: true }));
+  await settle(10);
+  ok('and All has no executive orders list and no block for them in its card, and says nothing of their count in its result line',
+     [...od.querySelectorAll('#legBillsSection, #enfLists section')].map(e => e.id || e.dataset.kind).join() === 'legBillsSection,case,enforcement' && ![...od.querySelectorAll('#legPanel .leg-block .leg-label')].some(x => x.textContent === 'Executive orders') && !/executive order/.test(od.getElementById('legResultLine').textContent),
+     [...od.querySelectorAll('#legBillsSection, #enfLists section')].map(e => e.id || e.dataset.kind).join());
+
+  // the addresses
+  const rf = load('index.html', '#orders/federal', { transform: withRows(EO_FIX) }), rt = load('index.html', '#orders/texas', { transform: withRows(EO_FIX) }), rn = load('index.html', '#orders/new-york', { transform: withRows(EO_FIX) }), rx = load('index.html', '#orders/nowhere', { transform: withRows(EO_FIX) });
+  ok('#orders/federal, #orders/texas and a two-word state open the section on that place, with the address kept and the section\'s own button pressed',
+     bodyView(rf.d) === 'orders' && rf.d.getElementById('legStateSelect').value === 'federal' && rf.w.location.hash === '#orders/federal' && rf.d.getElementById('govSwitchOrders').getAttribute('aria-pressed') === 'true' &&
+     bodyView(rt.d) === 'orders' && rt.d.getElementById('legStateSelect').value === 'TX' && rt.w.location.hash === '#orders/texas' && rn.d.getElementById('legStateSelect').value === 'NY' && rn.w.location.hash === '#orders/new-york' &&
+     [...rf.d.querySelectorAll('#enfLists section')].map(titleOf).join('|') === 'Federal (President) · 3 executive orders' && [...rt.d.querySelectorAll('#enfLists section')].map(titleOf).join('|') === 'Texas · 0 executive orders', [rf, rt, rn].map(r => r.w.location.hash + ' ' + r.d.getElementById('legStateSelect').value).join(' | '));
+  ok('a place that is not one (a stale or mistyped link) opens the section on every jurisdiction, and the address is rewritten to say so', bodyView(rx.d) === 'orders' && rx.d.getElementById('legStateSelect').value === '' && rx.w.location.hash === '#orders', rx.w.location.hash);
+
+  // the real file, as it ships (the checks above do not move when the daily sync adds an order; these read what it wrote)
+  const longDate = iso => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  const real = load('index.html', '#orders'), realTx = load('index.html', '#orders/texas'), realFed = load('index.html', '#orders/federal');
+  await settle(10);
+  const rd = real.d, rw = real.w, listed = JSON.parse(rw.eval('JSON.stringify(EXECUTIVE_ORDERS)')), read = JSON.parse(rw.eval('JSON.stringify(EXECUTIVE_ORDERS_READ)'));
+  const rsec = rd.querySelector('#enfLists section'), shown = rsec ? [...rsec.querySelectorAll('tbody tr:not(.leg-empty-row)')] : [], dates = shown.map(tr => (listed.find(a => a.id === tr.dataset.id) || {}).date || '');
+  const nWords = n => `${n} executive order${n === 1 ? '' : 's'}`;
+  ok('as the real file ships #orders is a list of the executive orders the Federal Register has given us, not the placeholder: every one is counted, the first page shows up to ten, and they run newest signed first',
+     listed.length > 0 && rd.getElementById('enfPlaceholder').hidden && !!rsec && titleOf(rsec) === `All jurisdictions · ${nWords(listed.length)}` && shown.length === Math.min(10, listed.length) && dates.every((x, i) => x && (i === 0 || dates[i - 1] >= x)),
+     `${listed.length} listed, ${shown.length} shown, ${dates.join(' ')}`);
+  ok('and the note under it says how far the Federal Register has been read, from the file\'s own record (the number and the day of the last order read)',
+     !!rsec && rsec.querySelector('.leg-source').textContent.endsWith(` Last order read: Executive Order ${read.latest.number}, published ${longDate(read.latest.published)}.`), rsec && rsec.querySelector('.leg-source').textContent);
+  ok('every one of them is the President\'s, so #orders/federal lists them all and #orders/texas lists none and says why, with its address kept and the place not lost for want of anything to list',
+     bodyView(realFed.d) === 'orders' && titleOf(realFed.d.querySelector('#enfLists section')) === `Federal (President) · ${nWords(listed.length)}` && bodyView(realTx.d) === 'orders' && realTx.d.getElementById('legStateSelect').value === 'TX' && realTx.w.location.hash === '#orders/texas' &&
+     titleOf(realTx.d.querySelector('#enfLists section')) === 'Texas · 0 executive orders' && realTx.d.querySelector('#enfLists section').textContent.includes(NOT_GOV), realTx.w.location.hash);
 })();
 
 /* ── Enforcement and Cases: the real rows, as they ship ───────────────────────────────────────────────────────────────
@@ -862,8 +1045,9 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
        (!isAll || !!(id('legBillsSection').compareDocumentPosition(id('enforcementArea')) & 4)), route);
     const cardLabels = [...d.querySelectorAll('#legPanel .leg-block .leg-label')].map(x => x.textContent);
     const ownLabel = route === 'cases' ? 'Key cases' : 'Enforcement actions';
-    ok(`${name}: the card holds ${isAll ? 'everything: the bills, then the key cases and the enforcement actions' : isLeg ? 'the bills alone' : 'this section\'s own block alone'}`,
-       isAll ? cardLabels.join() === 'Bills,Key cases,Enforcement actions' : isLeg ? cardLabels.join() === 'Bills' : cardLabels.join() === ownLabel, cardLabels.join());
+    const hasOrders = w.eval('EXECUTIVE_ORDERS.length') > 0;   // the executive orders are the Federal Register's file and have rows, so All's card holds a block for them (the block after Legislation's, as the lists are)
+    ok(`${name}: the card holds ${isAll ? 'everything: the bills, then the executive orders, the key cases and the enforcement actions' : isLeg ? 'the bills alone' : 'this section\'s own block alone'}`,
+       isAll ? cardLabels.join() === ['Bills'].concat(hasOrders ? ['Executive orders'] : [], ['Key cases', 'Enforcement actions']).join() : isLeg ? cardLabels.join() === 'Bills' : cardLabels.join() === ownLabel, cardLabels.join());
     const sortId = leg ? 'legSort' : 'enfSort', otherSort = leg ? 'enfSort' : 'legSort';
     ok(`${name}: there is a Sort menu in the search bar's first row after the search box, with ${leg ? 'its five choices (the bills\' two Status orders, by progress, as well as the dates and the jurisdiction)' : 'the three choices (a list has no stage to order by)'}, and the other section's menu is not showing`,
        shown(id(sortId)) && !shown(id(otherSort)) && id(sortId).closest('.controls-row') === id(searchId).closest('.controls-row') && before(searchId, sortId) &&
@@ -949,6 +1133,14 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const m = /^Policy interventions grouped into (\S+) policy areas, listed alphabetically within each\. Click any policy for rationale, precedents, and supporting research\.$/.exec(text);
   const listed = d.querySelectorAll('#policyArea .pol-cat-card').length, rows = d.querySelectorAll('#policyArea .pol-cat-row').length;
   ok('the Landscape masthead no longer counts the policies, and still says how many areas the map draws them in, computed from the map', !!m && num(m[1]) === rows && rows > 0 && listed > 0, `${text} | listed ${listed} in ${rows} rows`);
+
+  /* the order of the All view (the owner, 2026-12-03: "put the policy card categories and policy cards in alphabetical order"): the areas by name, and the policies in each by title. The
+     areas followed Becky Chao's brief until then (Economic Security first), and the Brief tab still does; the check reads what is on the page, so it holds whatever the areas are called. */
+  const inOrder = list => JSON.stringify(list) === JSON.stringify(list.slice().sort((a, b) => a.localeCompare(b)));
+  const areaNames = [...d.querySelectorAll('#policyArea .pol-cat-row-title')].map(t => t.textContent.trim());
+  const titlesByArea = [...d.querySelectorAll('#policyArea .pol-cat-row')].map(r => [...r.querySelectorAll('.pol-cat-card-title')].map(t => t.textContent.trim()));
+  ok('the All view lists its areas alphabetically by name', areaNames.length > 1 && inOrder(areaNames), areaNames.join(' | '));
+  ok('and the policies in each area alphabetically by title', titlesByArea.length === areaNames.length && titlesByArea.every(t => t.length > 0 && inOrder(t)), titlesByArea.map(t => t.length).join());
 }
 
 /* ── Landscape: the Links view follows the links from one policy ──────────────────────────────────────────────────────────
@@ -972,7 +1164,7 @@ const linksFacts = pg => JSON.parse(pg.w.eval(`JSON.stringify((() => {
     order: POLICY_DATA.map(p => p.id),
     title: Object.fromEntries(POLICY_DATA.map(p => [p.id, p.title])),
     area: Object.fromEntries(POLICY_DATA.map(p => [p.id, CATEGORY_MERGE_MAP[p.category]])),
-    areas: Object.entries(MERGED_POLICY_CATEGORIES),
+    areas: Object.entries(MERGED_POLICY_CATEGORIES).sort((a, b) => a[1].localeCompare(b[1])),   // the order the Landscape lists the areas in: alphabetical by name (the owner, 2026-12-03)
     pair: rel.pair, riv: rel.riv, why,
   };
 })())`));
@@ -1786,6 +1978,7 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
      rivals.length > 0 && menu(pg, 'A') === rivals[0][0] && menu(pg, 'B') === rivals[0][1] && ring(pg) === 'pol-cmp-fight' && sameList(['a', 'b'].map(s => head(pg, s).querySelector('.pol-cmp-name').textContent), [facts.title[rivals[0][0]], facts.title[rivals[0][1]]]),
      `${menu(pg, 'A')} / ${menu(pg, 'B')} / ${ring(pg)}`);
   ok('every policy is in both menus, under its area, and the menus hold nothing else', ['A', 'B'].every(w => pg.d.querySelectorAll(`#polCmp${w} option`).length === facts.order.length && pg.d.querySelectorAll(`#polCmp${w} optgroup`).length > 0), `${pg.d.querySelectorAll('#polCmpA option').length} of ${facts.order.length}`);
+  ok('the menus list the areas alphabetically by name, as the All view does (the owner, 2026-12-03)', ['A', 'B'].every(w => { const names = [...pg.d.querySelectorAll(`#polCmp${w} optgroup`)].map(g => g.label); return names.length > 1 && sameList(names, names.slice().sort((a, b) => a.localeCompare(b))); }), '');
 
   ok('the rows of recorded pairs are gone (the owner, 2026-11-24): no pill for each competing pair, no Previous, Next or count of the pairs that work well together, and the row of the view is the Back, Copy Draft, Copy link, Print, Randomize and Refresh pills, in alphabetical order, and then the two menus',
      !pg.d.getElementById('polCmpFightRow') && !pg.d.getElementById('polCmpTeamRow') && !pg.d.getElementById('polCmpTeam') && !pg.d.getElementById('polCmpTeamPrev') && !pg.d.getElementById('polCmpTeamCount') && !pg.d.querySelector('.pol-cmp-starts, .pol-cmp-scroll') &&
@@ -2465,7 +2658,7 @@ const legislationTests = async () => {
   ok('where the note says a legislature\'s own summary was read from its site (Illinois), every one of that state\'s bills carries it: run tools/state_summaries.py, then the build, when this fails',
      !/Illinois/.test(feeds.openstates.summaries || '') || w.eval("LEGISLATION_DATA.filter(b => b.state === 'IL').every(b => b.summary && b.summary.length > 20)"),
      w.eval("LEGISLATION_DATA.filter(b => b.state === 'IL' && !b.summary).map(b => b.bill).join()"));
-  ok('the tab\'s masthead is the owner\'s own question and blurb: a centralized repository of the bills, cases and actions, and how to use the switch and the Show menu; it quotes no count and says nothing of the midterm results',
+  ok('the tab\'s masthead is the owner\'s own question and blurb: a centralized repository of the bills, executive orders, cases and actions, and how to use the switch and the Show menu; it quotes no count and says nothing of the midterm results',
      d.getElementById('headerTabDescLede').textContent.trim() === GOV_HEADER && mastheadText() === GOV_BLURB, mastheadText());
   const chrome = [...d.querySelectorAll('#legislationArea button, #legislationArea h2, #legislationArea h3, #legLegend, #legMapSource')].map(e => e.textContent).join(' ') + mastheadText();
   ok('nothing on the tab mentions the Blue Rose memo or calls the layers by their old names', !/Blue Rose|memo/i.test(chrome) && !/Senate results|Active legislation/.test(chrome), chrome.slice(0, 200));
@@ -2488,7 +2681,7 @@ const legislationTests = async () => {
      options.slice(2).every(o => o.value && o.value !== 'federal' && o.textContent) && new Set(options.map(o => o.value)).size === 55, groups);
   ok('the section switch is the first thing in the toolbar, then the Show menu, then the Status menu and the checkbox for the bills that only lightly mention AI, and the Reset button last, in that order',
      [...d.querySelectorAll('#legSticky .leg-controls-main > *')].map(e => e.id).join() === 'govSwitch,legShowPair,legStatusPair,legPassingWrap' && d.querySelector('#legSticky .leg-controls').lastElementChild === d.getElementById('legReset') &&
-     [...d.querySelectorAll('#govSwitch button')].map(b => b.textContent).join() === 'Legislation,Enforcement,Cases,All' && !d.getElementById('legLayerResults') && !d.getElementById('legOfficeToggle'), [...d.querySelectorAll('#legSticky .leg-controls-main > *')].map(e => e.id).join());
+     [...d.querySelectorAll('#govSwitch button')].map(b => b.textContent).join() === 'Legislation,Executive orders,Enforcement,Cases,All' && !d.getElementById('legLayerResults') && !d.getElementById('legOfficeToggle'), [...d.querySelectorAll('#legSticky .leg-controls-main > *')].map(e => e.id).join());
   ok('the Bills section has no word Bills in its title: the title is the jurisdiction and the count, and the section is still named Bills for a screen reader',
      d.getElementById('legBillsTitle').textContent.trim() === `All jurisdictions · ${num(nBills)} bills` && d.getElementById('legBillsTitle').textContent.trim() === d.getElementById('legBillsScope').textContent.trim() &&
      d.getElementById('legBillsSection').getAttribute('aria-label') === 'Bills' && !d.getElementById('legBillsSection').hasAttribute('aria-labelledby'), d.getElementById('legBillsTitle').textContent);
@@ -2544,7 +2737,7 @@ const legislationTests = async () => {
      Object.keys(counts).every(c => new RegExp(`fill-b${stepOf(counts[c])}\\b`).test(path(c).getAttribute('class'))) && steps[0].lo === fewest && steps[steps.length - 1].hi === most &&
      steps.reduce((s, x) => s + x.n, 0) + noBills === 51 && noBills === 51 - Object.keys(counts).length, legend());
   ok('the legend counts the federal and the territory bills, which are not on the map, and (it is Legislation, not All) does not call them items', new RegExp(`Federal bills, not on the map\\s*${num(nFed)}`).test(legend()) &&
-     (nTerritory ? new RegExp(`Territory bills, not on the map\\s*${num(nTerritory)}`).test(legend()) : !/Territory bills/.test(legend())) && !/Items are the bills, key cases and enforcement actions/.test(legend()), legend());
+     (nTerritory ? new RegExp(`Territory bills, not on the map\\s*${num(nTerritory)}`).test(legend()) : !/Territory bills/.test(legend())) && !/Items are the bills, executive orders, key cases and enforcement actions/.test(legend()), legend());
   ok('the small-state buttons are shaded like their states: a state with bills, a shade; one without, none', tilesMatch() && tiles.every(b => !!counts[b.textContent] === /fill-b[123]/.test(b.getAttribute('class'))), tiles.map(b => b.textContent + ':' + fillOf(b)).join());
   const billsTable = () => d.getElementById('legBillsTable'), pager = d.getElementById('legBillsPager');
   const heads = () => [...billsTable().querySelectorAll('th')].map(t => t.textContent).join();
@@ -3116,7 +3309,7 @@ const govBillsTests = async () => {
     const rows = JSON.parse(w.eval('JSON.stringify(LEGISLATION_ACTIONS)')), kind = route === 'cases' ? 'case' : 'enforcement';
     const nFedBills = w.eval("LEGISLATION_DATA.filter(b => b.level === 'federal' && !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active).length");
     const nFedRows = rows.filter(a => a.kind === kind && a.level === 'federal').length;
-    const fedName = { legislation: 'Federal (Congress)', all: 'Federal (Congress, agencies and courts)', enforcement: 'Federal (agencies and courts)', cases: 'Federal (agencies and courts)' }[route];
+    const fedName = { legislation: 'Federal (Congress)', all: 'Federal (Congress, President, agencies and courts)', enforcement: 'Federal (agencies and courts)', cases: 'Federal (agencies and courts)' }[route];
     ok(`${name}: Federal is a real button on the map with the word Federal, a Capitol-dome icon (inline SVG, drawn in the button's own colour, hidden from a screen reader) and aria-pressed, in the group at the map's bottom right (with States) and apart from the gutter of small-state buttons`,
        fed.matches('button[type="button"]') && fed.textContent.trim() === 'Federal' && !!fed.querySelector('svg[aria-hidden="true"]') && fed.querySelectorAll('svg path').length >= 5 && /stroke="currentColor"/.test(fed.querySelector('svg').outerHTML) &&
        /\.leg-level \{[^}]*color:\s*var\(--navy\)/.test(css) && fed.getAttribute('aria-pressed') === 'false' && fed.parentElement === levels && tiles.parentElement === gutter && !tiles.contains(fed) && !gutter.contains(fed) && id('legMapBox').contains(levels) && id('legMapBox').contains(gutter), route);
@@ -3477,7 +3670,7 @@ const govBillsTests = async () => {
     const { w, d } = load('index.html', '#all');
     await settle(10);
     const id = x => d.getElementById(x), fire = (el, type) => el.dispatchEvent(new w.MouseEvent(type, { bubbles: true })), dl = catchDownloads(w), exp = id('legExport'), T = COL['Type'], J = COL['Jurisdiction'], TI = COL['Title'];
-    const acts = JSON.parse(w.eval('JSON.stringify(LEGISLATION_ACTIONS)')), cases = acts.filter(a => a.kind === 'case'), enf = acts.filter(a => a.kind === 'enforcement');
+    const acts = JSON.parse(w.eval('JSON.stringify(LEGISLATION_ACTIONS)')), orders = JSON.parse(w.eval('JSON.stringify(EXECUTIVE_ORDERS)')), cases = acts.filter(a => a.kind === 'case'), enf = acts.filter(a => a.kind === 'enforcement');   // (the executive orders are the Federal Register's file, written every day; the block after this one puts orders of its own in)
     const topicLabel = Object.fromEntries(JSON.parse(w.eval('JSON.stringify(LEGISLATION_TOPICS.map(t => [t.id, t.label]))')));
     const billsIn = f => w.eval(`LEGISLATION_DATA.filter(b => !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active && (${f})).length`);
     const readCsv = async i => parseCsv((await dl.text(dl.saved[i].blob)).replace(/^\uFEFF/, ''));
@@ -3488,17 +3681,19 @@ const govBillsTests = async () => {
     await wait(40);
     const all = await readCsv(0), body = all.slice(1);
     ok('on All the file holds the bills and also the key cases and the enforcement actions: one row for each, under the same header as the bills\' file, and no row is lost or added',
-       all[0].join('|') === CSV_HEAD.join('|') && body.length === nBills + cases.length + enf.length && body.filter(r => r[T] === 'Bill').length === nBills && body.filter(r => r[T] === 'Key case').length === cases.length &&
-       body.filter(r => r[T] === 'Enforcement action').length === enf.length && body.every(r => r.length === CSV_HEAD.length), `${body.length} rows: ${nBills} + ${cases.length} + ${enf.length}`);
-    ok('in the page\'s order: the bills first, then the key cases, then the enforcement actions, each kind together', kinds(body) === 'Bill,Key case,Enforcement action', kinds(body));
+       all[0].join('|') === CSV_HEAD.join('|') && body.length === nBills + orders.length + cases.length + enf.length && body.filter(r => r[T] === 'Bill').length === nBills && body.filter(r => r[T] === 'Executive order').length === orders.length && body.filter(r => r[T] === 'Key case').length === cases.length &&
+       body.filter(r => r[T] === 'Enforcement action').length === enf.length && body.every(r => r.length === CSV_HEAD.length), `${body.length} rows: ${nBills} + ${orders.length} + ${cases.length} + ${enf.length}`);
+    ok('in the page\'s order: the bills first, then the executive orders (when there are some), the key cases and the enforcement actions, each kind together', kinds(body) === (orders.length ? 'Bill,Executive order,Key case,Enforcement action' : 'Bill,Key case,Enforcement action'), kinds(body));
     const rowOf = (a, type) => body.find(r => r[T] === type && r[TI] === a.title), host = u => String(u || '').replace(/^https?:\/\/(www\.)?/i, '').split('/')[0];
     const checkRow = (a, type) => { const r = rowOf(a, type); return !!r && r[J] === (a.state ? w.eval(`US_MAP.states['${a.state}'].name`) : 'Federal') && r[COL['Status']] === (a.status || '') && r[COL['Who acted']] === (a.body || '') && r[COL['Date of the action or ruling']] === a.date &&
-      r[COL['Outcome']] === (a.outcome || '') && r[COL['Checked on']] === (a.asOf || '') && r[COL['Summary']] === (a.what || '') && r[COL['Topics']] === (a.uses || []).map(u => topicLabel[u] || u).join('; ') && r[COL['Source']] === host(a.url) && r[COL['Link']] === a.url &&
+      r[COL['Outcome']] === (a.outcome || '') && r[COL['Checked on']] === (a.asOf || '') && r[COL['Summary']] === (a.what || '') && (a.kind === 'order' ? r[COL['Topics']] === '' || r[COL['Topics']].split('; ').every(l => Object.values(topicLabel).includes(l)) : r[COL['Topics']] === (a.uses || []).map(u => topicLabel[u] || u).join('; ')) && r[COL['Source']] === host(a.url) && r[COL['Link']] === a.url &&
       ['Bill number', 'Session', 'Chambers that passed it', 'Dates it passed', 'Last action date', 'Last action', 'Status note from the source', 'Mentions AI only in its text'].every(h => r[COL[h]] === ''); };
     ok('a key case\'s row carries what its list shows: its place (Federal, or its state), title, status, who acted, the date, the outcome, the day it was last checked, our description as the Summary, its topics, the host as the Source and the link; and the columns that are for bills are empty',
        cases.every(a => checkRow(a, 'Key case')), cases.filter(a => !checkRow(a, 'Key case')).map(a => a.id).join());
     ok('and so does every enforcement action\'s: a state attorney general\'s action is under its state, an agency\'s under Federal', enf.every(a => checkRow(a, 'Enforcement action')) && enf.some(a => a.state) && enf.some(a => !a.state), enf.filter(a => !checkRow(a, 'Enforcement action')).map(a => a.id).join());
-    const wordsAll = `${num(nBills)} bills, ${cases.length} key case${cases.length === 1 ? '' : 's'} and ${enf.length} enforcement action${enf.length === 1 ? '' : 's'}`;
+    ok('and so does every executive order\'s: the President\'s, under Federal, with its status as the Outcome and its topics, if its title names any, as the list shows them', orders.length > 0 && orders.every(a => checkRow(a, 'Executive order')), orders.filter(a => !checkRow(a, 'Executive order')).map(a => a.id).join());
+    const wordParts = [`${num(nBills)} bills`].concat(orders.length ? [`${orders.length} executive order${orders.length === 1 ? '' : 's'}`] : [], [`${cases.length} key case${cases.length === 1 ? '' : 's'}`, `${enf.length} enforcement action${enf.length === 1 ? '' : 's'}`]);
+    const wordsAll = wordParts.slice(0, -1).join(', ') + ' and ' + wordParts[wordParts.length - 1];
     ok('on All the file is named for all of it, not for the bills (ai-government-action-all-<day>.csv), and the pill\'s tooltip and the announcement say what is in it, kind by kind',
        dl.saved[0].name === `ai-government-action-all-${isoToday}.csv` && exp.title === `Save the ${wordsAll} in view, not just this page, as a CSV file` && id('legAnnounce').textContent === `Exported ${wordsAll} to ai-government-action-all-${isoToday}.csv.`, exp.title + ' | ' + id('legAnnounce').textContent);
     // a place narrows all three kinds at once, as it narrows the page
@@ -3506,15 +3701,15 @@ const govBillsTests = async () => {
     place(st);
     fire(exp, 'click');
     await wait(40);
-    const inSt = await readCsv(1), nS = billsIn(`b.level === 'state' && b.state === '${st}'`), cS = cases.filter(a => a.state === st).length, eS = enf.filter(a => a.state === st).length;
-    ok(`pinning ${nameOf(st)} narrows the file to its bills, its cases and its actions: ${nS} + ${cS} + ${eS}, all ${nameOf(st)}, in a file named for it`,
-       inSt.length - 1 === nS + cS + eS && inSt.slice(1).every(r => r[J] === nameOf(st)) && dl.saved[1].name === `ai-government-action-${slug(st)}-${isoToday}.csv` && eS > 0, `${inSt.length - 1} rows`);
+    const inSt = await readCsv(1), nS = billsIn(`b.level === 'state' && b.state === '${st}'`), cS = cases.filter(a => a.state === st).length, eS = enf.filter(a => a.state === st).length, oS = orders.filter(a => a.state === st).length;
+    ok(`pinning ${nameOf(st)} narrows the file to its bills, its executive orders, its cases and its actions: ${nS} + ${oS} + ${cS} + ${eS}, all ${nameOf(st)}, in a file named for it`,
+       inSt.length - 1 === nS + oS + cS + eS && inSt.slice(1).every(r => r[J] === nameOf(st)) && dl.saved[1].name === `ai-government-action-${slug(st)}-${isoToday}.csv` && eS > 0, `${inSt.length - 1} rows`);
     place('federal');
     fire(exp, 'click');
     await wait(40);
-    const fed = await readCsv(2), nF = billsIn("b.level === 'federal'"), cF = cases.filter(a => !a.state && a.level === 'federal').length, eF = enf.filter(a => !a.state && a.level === 'federal').length;
-    ok(`pinning Federal does the same for Congress and the federal agencies and courts: ${nF} + ${cF} + ${eF}, all Federal, in ai-government-action-federal-<day>.csv`,
-       fed.length - 1 === nF + cF + eF && fed.slice(1).every(r => r[J] === 'Federal') && dl.saved[2].name === `ai-government-action-federal-${isoToday}.csv` && eF > 0, `${fed.length - 1} rows`);
+    const fed = await readCsv(2), nF = billsIn("b.level === 'federal'"), cF = cases.filter(a => !a.state && a.level === 'federal').length, eF = enf.filter(a => !a.state && a.level === 'federal').length, oF = orders.filter(a => !a.state && a.level === 'federal').length;
+    ok(`pinning Federal does the same for Congress, the President and the federal agencies and courts: ${nF} + ${oF} + ${cF} + ${eF}, all Federal, in ai-government-action-federal-<day>.csv`,
+       fed.length - 1 === nF + oF + cF + eF && fed.slice(1).every(r => r[J] === 'Federal') && dl.saved[2].name === `ai-government-action-federal-${isoToday}.csv` && eF > 0, `${fed.length - 1} rows`);
     place('');
     // the order is the tab's Sort menu: the lists follow Most recent or Oldest, and a Status order (which a list has none of) leaves them most recent first
     const dateSeq = (rows, type) => rows.filter(r => r[T] === type).map(r => r[COL['Date of the action or ruling']]);
@@ -3534,6 +3729,42 @@ const govBillsTests = async () => {
     const leg = await readCsv(5);
     ok('on Legislation the file is the bills alone, as that section is (the same header, every row a Bill, named ai-bills-all-<day>.csv), and the pill\'s tooltip says so',
        leg[0].join('|') === CSV_HEAD.join('|') && leg.length - 1 === nBills && leg.slice(1).every(r => r[T] === 'Bill') && dl.saved[5].name === `ai-bills-all-${isoToday}.csv` && exp.title === `Save the ${num(nBills)} bills in view, not just this page, as a CSV file`, exp.title);
+  }
+  /* ── the CSV on All holds the executive orders too (2026-12-03) ───────────────────────────────────
+     The real orders are checked in the block above, against the file as it ships; this one loads the page with invented orders (EO_FIX) beside two rows of the other kinds (EO_OTHER) and reads the file: the orders sit between the bills and the key cases,
+     in the one set of columns, every one under Federal (they are all the President's), with the topics worked out from the title, as the list shows them. */
+  {
+    const { w, d } = load('index.html', '#all', { transform: withRows(EO_FIX.concat(EO_OTHER)) });
+    await settle(10);
+    const id = x => d.getElementById(x), fire = (el, type) => el.dispatchEvent(new w.MouseEvent(type, { bubbles: true })), dl = catchDownloads(w), exp = id('legExport'), T = COL['Type'], J = COL['Jurisdiction'], TI = COL['Title'];
+    const readCsv = async i => parseCsv((await dl.text(dl.saved[i].blob)).replace(/^\uFEFF/, ''));
+    const nBills = w.eval("LEGISLATION_DATA.filter(b => !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active).length");
+    const pick = code => { const sel = id('legStateSelect'); sel.value = code; sel.dispatchEvent(new w.Event('change', { bubbles: true })); };
+    fire(exp, 'click');
+    await wait(40);
+    const all = await readCsv(0), body = all.slice(1), eo = body.filter(r => r[T] === 'Executive order');
+    ok('on All the file holds the three executive orders too, between the bills and the key cases: one row each, under the same header as the other kinds, the kinds together in the page\'s order, and no row lost or added',
+       all[0].join('|') === CSV_HEAD.join('|') && eo.length === 3 && body.length === nBills + 3 + 1 + 1 && body.every(r => r.length === CSV_HEAD.length) && body.map(r => r[T]).filter((x, i, a) => i === 0 || a[i - 1] !== x).join() === 'Bill,Executive order,Key case,Enforcement action',
+       `${body.length} rows: ${nBills} + ${eo.length} + 1 + 1`);
+    const rowOf = i => eo.find(r => r[TI] === EO_FIX[i].title), billCols = ['Bill number', 'Session', 'Chambers that passed it', 'Dates it passed', 'Last action date', 'Last action', 'Status note from the source', 'Mentions AI only in its text'];
+    const fed1 = rowOf(0), fed3 = rowOf(2);
+    ok('an order\'s row carries what its list shows: Federal (the President\'s), the title, who signed it, the day it was signed, its status as the Outcome, where it was published as the Summary, its topics worked out from its title, the host as the Source and the link; the day checked and the columns for bills are empty',
+       !!fed1 && fed1[J] === 'Federal' && fed1[COL['Who acted']] === 'President Test Two' && fed1[COL['Date of the action or ruling']] === '2026-03-01' && fed1[COL['Outcome']] === 'No revocation recorded' && fed1[COL['Checked on']] === '' && fed1[COL['Summary']] === EO_FIX[0].what &&
+       fed1[COL['Topics']] === 'Chatbots and companions; Children and teens' && fed1[COL['Source']] === 'federalregister.gov' && fed1[COL['Link']] === EO_FIX[0].url && billCols.every(h => fed1[COL[h]] === ''), JSON.stringify(fed1));
+    ok('an order whose title names no topic has none in the file, and a source that is not an http(s) address has neither a host nor a link', !!fed3 && fed3[J] === 'Federal' && fed3[COL['Topics']] === '' && fed3[COL['Source']] === '' && fed3[COL['Link']] === '' && fed3[COL['Outcome']] === 'Revoked by Executive Order 90002 (June 10, 2025)' && billCols.every(h => fed3[COL[h]] === ''), JSON.stringify(fed3));
+    const words = `${num(nBills)} bills, 3 executive orders, 1 key case and 1 enforcement action`;
+    ok('the file is named for all of it, and the pill\'s tooltip and the announcement say what is in it, kind by kind, the orders after the bills',
+       dl.saved[0].name === `ai-government-action-all-${isoToday}.csv` && exp.title === `Save the ${words} in view, not just this page, as a CSV file` && id('legAnnounce').textContent === `Exported ${words} to ai-government-action-all-${isoToday}.csv.`, exp.title + ' | ' + id('legAnnounce').textContent);
+    pick('TX');
+    fire(exp, 'click');
+    await wait(40);
+    const inTx = await readCsv(1);
+    ok('pinning Texas narrows the file to its own rows, and none of them is an executive order (they are all the President\'s), in a file named for it', inTx.slice(1).every(r => r[J] === 'Texas') && inTx.slice(1).filter(r => r[T] === 'Executive order').length === 0 && dl.saved[1].name === `ai-government-action-texas-${isoToday}.csv`, `${inTx.length - 1} rows`);
+    pick('federal');
+    fire(exp, 'click');
+    await wait(40);
+    const inFed = await readCsv(2);
+    ok('pinning Federal keeps the President\'s three orders and the federal case, and leaves the state attorney general\'s action out', inFed.slice(1).every(r => r[J] === 'Federal') && inFed.slice(1).filter(r => r[T] === 'Executive order').length === 3 && inFed.slice(1).filter(r => r[T] === 'Key case').length === 1 && inFed.slice(1).filter(r => r[T] === 'Enforcement action').length === 0, `${inFed.length - 1} rows`);
   }
   {
     // the bills file does not arrive: the pill is out of use, because a file made without them would leave them out without saying so, though the lists have rows
@@ -3681,7 +3912,7 @@ const govBillsTests = async () => {
   }
 
   /* ── the Export pill lives in the bills' section only, and the lists' Sort menu falls back under a Status order ──────────────────────── */
-  for (const [route, name] of [['all', 'All'], ['legislation', 'Legislation'], ['enforcement', 'Enforcement'], ['cases', 'Cases']]) {
+  for (const [route, name] of [['all', 'All'], ['legislation', 'Legislation'], ['orders', 'Orders'], ['enforcement', 'Enforcement'], ['cases', 'Cases']]) {   // (the Executive orders button is govSwitchOrders)
     const { w, d } = load('index.html', '#legislation');
     await settle(10);
     const id = x => d.getElementById(x);
