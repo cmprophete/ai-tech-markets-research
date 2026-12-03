@@ -19,7 +19,10 @@ says who does what, and how often, for every part of the site). The sync runs ev
 so whatever is set to `approved` reaches the site within a day.
 
 The same Sheet has two more tabs, `cases` and `enforcement`, which feed the key cases and the enforcement
-actions the same way: see "The cases and enforcement tabs" below.
+actions the same way: see "The cases and enforcement tabs" below. The **executive orders** are not in the Sheet at
+all: `tools/orders.py` reads them from the Federal Register in the same daily sync (the owner, 2026-12-03: "it
+should be automatic and synced from the data sources"), so there is nothing to add, edit or approve by hand; see
+[`docs/legislation-sources.md`](../docs/legislation-sources.md).
 
 ## Editing the Sheet
 
@@ -178,8 +181,8 @@ python3 tools/actions.py selftest                                    # the rules
 
 ## Scope
 
-`tools/research.py` owns only the **research list** (`RESEARCH_DATA`), and `tools/actions.py` the cases and the
-enforcement actions (above). Everything else is outside the Sheet:
+`tools/research.py` owns only the **research list** (`RESEARCH_DATA`), `tools/actions.py` the cases and the
+enforcement actions (above), and `tools/orders.py` the executive orders (from the Federal Register, not the Sheet). Everything else is outside the Sheet:
 the policy cards (`POLICY_DATA`) and the category list in `data/tracker-data.js`, the Fact Bank
 (`data/fact-bank-data.js`), the paper summaries (`data/paper-summaries.js`) and the legislation data are
 edited by hand or written by a tool of their own (the table in the [root README](../README.md) says which). The Government action section of each policy card's dialog is not curated here either: the page works it out from the card's own words and the lists, so there is nothing to fill in (see [`docs/adr/0011-policy-cards-point-at-government-action.md`](../docs/adr/0011-policy-cards-point-at-government-action.md)).
