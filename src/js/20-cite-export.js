@@ -59,7 +59,7 @@
   }
 
   // The policy area a card sits under on the Map: its category's merged row, one of the four MERGED_POLICY_CATEGORIES
-  // (Economic Security, Labor & Worker Rights, AI Governance, Mitigating Harms). The dialog header and "Copy as draft"
+  // (Economic Security, Labor & Worker Rights, AI Market Shaping, Mitigating Harms). The dialog header and "Copy as draft"
   // both name it and both ask here, so neither can disagree with the Map. Null when the category maps to no row
   // (validateData reports that).
   function policyAreaOf(p) {
