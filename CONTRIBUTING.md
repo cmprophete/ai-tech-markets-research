@@ -26,6 +26,7 @@ Who updates each part of the site, and how often, is in the table in [`README.md
 | **a fact (Fact Bank)** | `data/fact-bank-data.js`, through the `research-intake` and `fact-bank` skills in `skills/` (a fact belongs to one paper; the paragraph around it is in `data/fact-bank-context.js`) | reload; no build step |
 | **a stage of a bill (its label, whether it counts as active, its rank in the Status order)** | `data/legislation-data.js` (by hand; the row format is at the top of the file; the 2026 midterm results that used to be in it were removed on 2026-11-23) | reload; no build step |
 | **an enforcement action or a key case (for the Enforcement and Cases sections of Government action)** | the **Google Sheet**'s `enforcement` or `cases` tab, never the repo: the daily sync copies them into `content/enforcement.csv`, `content/cases.csv` and `data/legislation-actions.js` (see [`content/README.md`](content/README.md)); a row is published only when its `status` is `approved` | nothing: the next sync publishes it (or "Run workflow" in the Actions tab) |
+| **an executive order (for the Executive orders section of Government action)** | nothing: the daily sync reads the Federal Register (its third step, `tools/orders.py`) and writes `data/executive-orders.js`. There is no Sheet tab and nothing to add or approve by hand (the owner, 2026-12-03: "it should be automatic and synced from the data sources"). Which orders are listed is a rule, not a choice: the title names AI, or the text does at least ten times (`THRESHOLD` in `tools/orders.py`, and the terms of `tools/congress_fetch.py`, which the bills use too; [`docs/legislation-sources.md`](docs/legislation-sources.md)) | nothing: the next sync lists a new order (or "Run workflow" in the Actions tab) |
 | **what a policy card points at in Government action (the section at the end of its dialog: the topics it is about, with the tab's counts, and the bills and cases it names)** | nothing: the page works it out each time a card opens, from the card's own words and the Legislation data (nothing is stored, in the Sheet or in the repo). To change what one topic finds, edit that topic's `words` (next row: it changes the bills' topics too); to change which areas' cards can carry topics (all four now), `POL_GOV_AREAS` in `src/js/65-policy-gov.js` (the rule and its measure are in [`docs/adr/0011-policy-cards-point-at-government-action.md`](docs/adr/0011-policy-cards-point-at-government-action.md)) | reload; `python3 build.py` after a change to the script |
 | **how that section looks or behaves** | `src/js/65-policy-gov.js` (the section), the route `#all/topic/<id>` in `src/js/40-router.js` and `govSetTopic` in `src/js/60-legislation.js`, and `.pol-gov-*` in `src/styles/modals.css` | `python3 build.py` |
 | **a topic in the Legislation filter (its name, or the words that find it)** | `LEGISLATION_TOPICS` in `data/legislation-data.js` (by hand; how a bill gets a topic is in the comment above it, and in [`docs/legislation-sources.md`](docs/legislation-sources.md)) | reload; no build step |
@@ -58,12 +59,13 @@ the same paper rows.
 |---|---|---|
 | `content/research.csv` and the `RESEARCH_DATA` array in `data/tracker-data.js` | the daily sync from the Google Sheet (`.github/workflows/research-sync.yml`), which commits to `main` | change papers in the Sheet. Never commit these two from a branch. If they conflict in a merge, take `main`'s copy of the research list |
 | `content/cases.csv`, `content/enforcement.csv` and `data/legislation-actions.js` | the daily sync from the Sheet's `cases` and `enforcement` tabs (the second step of `.github/workflows/research-sync.yml`, `tools/actions.py`), which commits to `main` | change rows in the Sheet. Never commit these three from a branch. If they conflict in a merge, take `main`'s copy of all three |
+| `data/executive-orders.js` | the daily sync from the Federal Register (the third step of `.github/workflows/research-sync.yml`, `tools/orders.py`), which commits to `main`. No Sheet is involved | nothing to change by hand: the rule is in the tool. Never commit it from a branch, and run `build` only in a scratch copy. If it conflicts in a merge, take `main`'s copy |
 | the wording of a policy card | the policy author. For a card with a Google Doc, the Doc, carried into `data/policy-text.js` by `tools/policy_docs.py` (generated: never edited by hand; run `build` only in a scratch copy and commit its output as it came). For a card without one, Claude places their text in `POLICY_DATA`, verbatim ([`docs/policy-card-rules.md`](docs/policy-card-rules.md)) | do not reword it |
 
 To try `tools/research.py` without becoming a second writer, run `check` (it
 writes nothing) or run `build` in a scratch copy of the repo (for example
 `rsync -a --exclude .git ./ /tmp/research-scratch/`), never in the working tree
-you commit from. If GitHub Desktop lists `content/research.csv`, `content/cases.csv`, `content/enforcement.csv` or `data/legislation-actions.js` as changed, or
+you commit from. If GitHub Desktop lists `content/research.csv`, `content/cases.csv`, `content/enforcement.csv`, `data/legislation-actions.js` or `data/executive-orders.js` as changed, or
 lists `data/tracker-data.js` with thousands of changed lines when you only edited
 a policy card, do not commit it. The other generated files follow the same idea:
 edit the source and rerun the tool (`index.html` from `src/`, the Legislation
@@ -144,6 +146,7 @@ The Python tools have checks of their own, standard library only, no `npm`:
 ```sh
 python3 tools/research.py selftest                             # the research rules
 python3 tools/actions.py selftest                              # the cases and enforcement rules
+python3 tools/orders.py selftest                               # the executive-orders rules, on canned Federal Register pages (no network)
 python3 tools/policy_docs.py selftest                          # the policy Doc tool: nasty fixtures, every refusal, deliberate breakages
 python3 tools/policy_map.py selftest                           # the archived and featured cards tool
 python3 -m unittest discover -s tests -p "test_*.py" -v       # the policy Doc tool's unit tests (the pilot Doc, the CLI, the gate, random text round-trips) and the bills' passage and veto rules (tests/test_legislation.py: which chambers passed a bill, in what order, and when; which vetoes end a bill)
@@ -170,7 +173,7 @@ move the change into `src/` before rebuilding, because rebuilding discards it.
 
 `.github/workflows/ci.yml` (the **Checks** workflow) runs on every push to a branch:
 the same two guards (a fresh build of `index.html`, no file over 2 MB),
-`tools/research.py check` and `selftest`, `tools/actions.py check` and `selftest` (which also fails when `data/legislation-actions.js` was edited by hand), the policy Doc tool's `selftest` and its Python tests (`tests/test_policy_docs.py`), `tools/policy_map.py check` and `selftest`, a syntax check of the Python files, and
+`tools/research.py check` and `selftest`, `tools/actions.py check` and `selftest` (which also fails when `data/legislation-actions.js` was edited by hand), `tools/orders.py check` and `selftest` (the first fails when `data/executive-orders.js` is not what the tool writes, for instance after a hand edit), the policy Doc tool's `selftest` and its Python tests (`tests/test_policy_docs.py`), `tools/policy_map.py check` and `selftest`, a syntax check of the Python files, and
 both jsdom suites. It does not need the hook, so it still protects a machine that
 never ran `git config core.hooksPath .githooks`. When a run goes red, the name of
 the failing step says what broke.
