@@ -9,7 +9,9 @@
              the All view (src/js/20-cite-export.js). This list is the only thing that features a policy. */
 const POLICY_MAP = {
   archived: [
+    "tax-credits-for-families",
     "min-wage-indexing",
+    "ai-audit-mandate",
     "ai-preclearance",
     "profit-sharing-mandate",
     "universal-basic-services",
