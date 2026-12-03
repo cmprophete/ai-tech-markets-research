@@ -1,28 +1,29 @@
-  /* ── Enforcement and Cases ────────────────────────────────────────────────────────────────────
-     Two of the four sections of the Government action tab (All and Legislation, the others, are 60-legislation.js). Enforcement lists what agencies and attorneys general have done about AI, and Cases what courts
-     have decided or are deciding, both from LEGISLATION_ACTIONS (data/legislation-actions.js, which tools/actions.py generates from the `enforcement` and `cases` tabs of the Google Sheet and nobody edits by hand: the row format is at the top of that file, and the rules for filling a row in, which are strict, are in content/README.md). They are ONE list
-     drawn twice: the open view (enforcement or cases, activeView) says which kind of row is listed, and the two share the list's area (#enforcementArea), the search and the topic chips and, with Legislation, the toolbar, the Show menu and the map (the Government action area, src/views/60-legislation.html). While the
-     file has no row of the kind the section is the placeholder it was (the note in src/views/60-legislation.html, under the tab's one masthead); the first row of the kind turns its list on, so nothing about
-     a section changes on the live site until a row has been approved in the Sheet.
+  /* ── Executive orders, Enforcement and Cases ────────────────────────────────────────────────────────────────────
+     Three of the five sections of the Government action tab (All and Legislation, the others, are 60-legislation.js). Executive orders lists what the President has ordered about AI, Enforcement what agencies and attorneys general have done about it, and Cases what courts
+     have decided or are deciding. Enforcement and Cases are rows of LEGISLATION_ACTIONS (data/legislation-actions.js, which tools/actions.py generates from the `enforcement` and `cases` tabs of the Google Sheet and nobody edits by hand: the row format is at the top of that file, and the rules for filling a row in, which are strict, are in content/README.md). Executive orders are
+     EXECUTIVE_ORDERS (data/executive-orders.js, which tools/orders.py generates every day from the Federal Register, with no Sheet tab and nothing by hand: the owner, 2026-12-03, "it should be automatic and synced from the data sources"), and enfRows joins the two. They are ONE list
+     drawn three times: the open view (orders, enforcement or cases, activeView) says which kind of row is listed, and the three share the list's area (#enforcementArea), the search and the topic chips and, with Legislation, the toolbar, the Show menu and the map (the Government action area, src/views/60-legislation.html). While the
+     data has no row of the kind the section is the placeholder it was (the note in src/views/60-legislation.html, under the tab's one masthead); the first row of the kind turns its list on, so nothing about
+     a section changes on the live site until its first row is in the data (a row approved in the Sheet, or the sync's first read of the Federal Register).
 
-     One tab, four sections, one PLACE. The nav has one tab, Government action; a switch in the toolbar (src/views/60-legislation.html) moves between Legislation, Enforcement, Cases and All, and each section
-     has an address of its own (#cases, #enforcement, #legislation). A jurisdiction is a filter here, not a home, so the place chosen in the Show menu or on the map is SHARED by the three (legView.pinned in
-     60-legislation.js): pick Texas on one and it is still Texas on the others. "Federal" is two different bodies, Congress on Legislation and the federal agencies and courts here, and the two menus say so. A
-     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed. The address carries the place (#enforcement/texas,
+     One tab, five sections, one PLACE. The nav has one tab, Government action; a switch in the toolbar (src/views/60-legislation.html) moves between Legislation, Executive orders, Enforcement, Cases and All, and each section
+     has an address of its own (#orders, #cases, #enforcement, #legislation). A jurisdiction is a filter here, not a home, so the place chosen in the Show menu or on the map is SHARED by every section (legView.pinned in
+     60-legislation.js): pick Texas on one and it is still Texas on the others. "Federal" is a different body in each section, Congress on Legislation, the President on Executive orders and the federal agencies and courts on Enforcement and Cases (a kind's `fed`), and the menus say so. A
+     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed (every executive order is the President's, because no single official source lists governors', so a state is empty on Executive orders and says why: enfEmpty, enfCardBlock). The address carries the place (#enforcement/texas,
      #cases/federal, #cases/states for every state at once: the States button, 2026-11-24), so a link opens the section on it, and the map's card on Legislation (legPanel) counts the rows of the place it shows and links to each section that has some (enfCardBlock): the card is
      the one-screen summary of a place, and the sections are where its detail is.
 
-     Actions and cases are never counted with the bills, nor with each other: a settlement or a ruling is not a bill, and a total that mixed them would mean nothing. Adding a kind is a row in ENF_KINDS, a
-     route (VIEWS in 40-router.js), a button in the switch, and its words in the data file's header (the masthead is the tab's, one for all its sections). A status and an outcome are plain text, not pills (a pill looks
+     Orders, actions and cases are never counted with the bills, nor with each other: an order, a settlement or a ruling is not a bill, and a total that mixed them would mean nothing. Adding a kind is a row in ENF_KINDS, a tab in tools/actions.py (TABS) or a tool of its own (tools/orders.py), a
+     route (VIEWS in 40-router.js), its view's keys in 70-render.js (GOV_VIEWS, VIEW_TAB_IDS, a body class and a name), a button in the switch, its rules in policy.css, and its words in the data file's header (the tool's HEADER; the masthead is the tab's, one for all its sections). Executive orders, added 2026-12-03, is the last kind added. A status and an outcome are plain text, not pills (a pill looks
      like a button, and these are labels to read; the owner's preference, 2026-11-17); the topic filter is the Papers chips, as on Legislation.
 
-     ALL, the fourth section (the owner, 2026-11-18: "There should be an All view that's separate from the Legislation view. Currently it looks like legislation holds all the data"), holds everything, in this order in its
-     card and on its page: the bills, then both of these lists, the key cases and the enforcement actions (enfRenderAll; ENF_KINDS_ALL says the order). It shows the bills' controls (Status, the checkbox, the chips, the search, Sort), and those narrow the lists here as well: a
-     row's words and topics are the same vocabulary as a bill's, so what the chips and the search mean is the same on every list (enfFilt says whose state they are). Legislation, Enforcement and Cases show their own data alone.
+     ALL, the last section (the owner, 2026-11-18: "There should be an All view that's separate from the Legislation view. Currently it looks like legislation holds all the data"), holds everything, in this order in its
+     card and on its page: the bills, then these three lists, the executive orders, the key cases and the enforcement actions (enfRenderAll; ENF_KINDS_ALL says the order). It shows the bills' controls (Status, the checkbox, the chips, the search, Sort), and those narrow the lists here as well: a
+     row's words and topics are the same vocabulary as a bill's, so what the chips and the search mean is the same on every list (enfFilt says whose state they are). Legislation, Executive orders, Enforcement and Cases show their own data alone.
 
-     THE MAP follows the open section. It is the same map in all four, and legPaint (60-legislation.js) shades its states by how many of that section's rows each has: the bills on Legislation, the enforcement
-     actions on Enforcement, the key cases on Cases, all three added up on All (enfMapData, above), with a legend that says which. The card holds the section's own block or blocks (enfCardBlock), each with a "See more details below" link where the place has rows. A place that has
-     none of the section's rows is left plain, which is the data's own answer: the lists are kept by hand and are not complete (see the note under each).
+     THE MAP follows the open section. It is the same map in all five, and legPaint (60-legislation.js) shades its states by how many of that section's rows each has: the bills on Legislation, the executive orders on Executive orders, the enforcement
+     actions on Enforcement, the key cases on Cases, all four added up on All (enfMapData, above), with a legend that says which. The card holds the section's own block or blocks (enfCardBlock), each with a "See more details below" link where the place has rows. A place that has
+     none of the section's rows is left plain, which is the data's own answer: the lists are not complete (see the note under each).
 
      PAGES. A list shows ten rows to a page, as the bills' table does (LEG_PAGE_SIZE), with the Papers pager under it (enfSection, enfPagers); the title counts every row in view. Each kind keeps its own page, and a change in what
      is in view (the place, the search, the topics, the order, the section) starts them again at 1 (enfSyncPages).
@@ -33,21 +34,31 @@
 
      ORDER. This file runs BEFORE 60-legislation.js, because the first card is drawn when that file finishes (buildLegislationView) and the card calls enfCardBlock: what the card uses here is a
      function declaration or a const at the top of this file. What this file takes from the Legislation script (legView, legName, legSlug, ...) is read when it runs, never when it loads. */
+  // cols: the table's own headers, where the default ones (Date, Who acted, Matter, Outcome, Source: enfSection) would say the wrong thing for the kind; fed: what Federal names in the kind's section, where it is not ENF_FED_NAME.
   const ENF_KINDS = [
     { kind: 'enforcement', view: 'enforcement', one: 'enforcement action', many: 'enforcement actions', tag: 'action', tags: 'actions' },   // tag and tags: the short names the map's legend counts in
     { kind: 'case',        view: 'cases',       one: 'key case',           many: 'key cases',           tag: 'case',   tags: 'cases' },
+    { kind: 'order',       view: 'orders',      one: 'executive order',    many: 'executive orders',    tag: 'order',  tags: 'orders', cols: ['Date signed', 'Signed by', 'Order', 'Status', 'Source'], fed: 'Federal (President)' },
   ];
-  // The order All holds them in, in its card and on its page (the owner, 2026-11-18: the bills, "and then cases and enforcement"; the midterm results that came before the bills were removed on 2026-11-23): the key cases, then the enforcement actions.
-  const ENF_KINDS_ALL = [ENF_KINDS[1], ENF_KINDS[0]];
-  const ENF_FED_NAME = 'Federal (agencies and courts)';   // the Legislation menu says "Federal (Congress)": two different bodies, so two names
+  // The order All holds them in, in its card and on its page (the owner, 2026-11-18: the bills, "and then cases and enforcement"; the midterm results that came before the bills were removed on 2026-11-23): the executive orders (added 2026-12-03, second in the switch and so right after the bills here), then the key cases, then the enforcement actions. Chosen by name, so a kind added to ENF_KINDS never moves another.
+  const ENF_KINDS_ALL = ['order', 'case', 'enforcement'].map(name => ENF_KINDS.find(k => k.kind === name));
+  const ENF_FED_NAME = 'Federal (agencies and courts)';   // what Federal names on Enforcement and Cases; the Legislation menu says "Federal (Congress)" and Executive orders "Federal (President)" (a kind's `fed`): three bodies, three names
+  // Whether a view is one of the lists' sections (Executive orders, Enforcement, Cases) and not Legislation or All; the open view by default. Every place that had to ask "enforcement or cases?" asks this, so a new kind is one more row in ENF_KINDS.
+  function enfIsList(view) { const v = view || activeView; return ENF_KINDS.some(k => k.view === v); }
   // pages: the page each list is on, by kind (a list shows LEG_PAGE_SIZE rows, ten, like the bills' table: the owner, 2026-11-18, "There should be a max of 10 bills per page").
-  const enfView = { q: '', topics: new Set(), pages: { enforcement: 1, case: 1 } };
+  const enfView = { q: '', topics: new Set(), pages: { enforcement: 1, case: 1, order: 1 } };
   // The note under each list's table, above the divider under its page numbers (the owner, 2026-11-18: each blurb below its table and above the divider). It also carries the caution each section's own blurb used to
-  // carry, now that the masthead is the tab's and one for all four sections: an allegation is not a finding; a ruling is only what that court held.
+  // carry, now that the masthead is the tab's and one for all five sections: an allegation is not a finding; a ruling is only what that court held.
   const ENF_NOTES = {
     enforcement: "Each entry is checked against the agency's or attorney general's own page before it goes in, and an allegation is described as an allegation: most actions end in a settlement with no admission. The list is kept by hand and is not complete: a place with none listed may still have actions we have not added.",
+    order: "This list is read from the Federal Register every day: an order is listed when its title names AI or its text names it at least ten times, so one that mentions AI only in passing is not. The status is the Office of the Federal Register's own record of what a later order did to it. \"No revocation recorded\" is not a statement that the order is in force: it does not say whether a court has blocked it (see Cases) or whether it ended by its own terms. Only the President's orders are read, because no single official source lists governors'.",
     case: "Each entry is checked against the court's own page before it goes in. A ruling is only what that court held, and a case can still change. The list is kept by hand and is not complete: a place with none listed may still have cases we have not added.",
   };
+  // The note under a list. The orders' ends with how far the Federal Register has been read (EXECUTIVE_ORDERS_READ in data/executive-orders.js): the one date a reader needs to trust that the list is current.
+  function enfNote(k) {
+    const read = (typeof EXECUTIVE_ORDERS_READ !== 'undefined' && EXECUTIVE_ORDERS_READ && EXECUTIVE_ORDERS_READ.latest) || null;
+    return ENF_NOTES[k.kind] + (k.kind === 'order' && read ? ` Last order read: Executive Order ${read.number}, published ${legDateLong(read.published) || read.published}.` : '');
+  }
   let enfSig = '';   // what was in view when the pages were last put right (enfSyncPages)
   let enfSearchTimer;   // the pause before the search box narrows the list (the Reset button cancels a pending one)
   let enfPillsFor = null;   // the kind and the list of topic ids the pills were built for
@@ -63,20 +74,30 @@
     jurisdiction: (a, b) => (enfRank(a) - enfRank(b)) || (enfRank(a) === 1 ? legName(enfPlaceOf(a)).localeCompare(legName(enfPlaceOf(b))) : 0) || enfByDate(false)(a, b),
   };
 
-  // The kind of row the open section lists: Enforcement the enforcement actions, Cases the cases.
+  // The kind of row the open section lists: Executive orders the executive orders, Enforcement the enforcement actions, Cases the cases.
   const enfCurrent = () => ENF_KINDS.find(k => k.view === activeView) || ENF_KINDS[0];
 
+  // Every row of every kind: the enforcement actions and key cases of LEGISLATION_ACTIONS (the Sheet's) and the executive orders of EXECUTIVE_ORDERS (the Federal Register's), two files with two writers that this one list joins.
   function enfRows() {
-    const raw = (typeof LEGISLATION_ACTIONS !== 'undefined' && Array.isArray(LEGISLATION_ACTIONS)) ? LEGISLATION_ACTIONS : [];
+    const raw = [];
+    if (typeof LEGISLATION_ACTIONS !== 'undefined' && Array.isArray(LEGISLATION_ACTIONS)) raw.push(...LEGISLATION_ACTIONS);
+    if (typeof EXECUTIVE_ORDERS !== 'undefined' && Array.isArray(EXECUTIVE_ORDERS)) raw.push(...EXECUTIVE_ORDERS);
     return raw.filter(a => a && a.id && ENF_KINDS.some(k => k.kind === a.kind));
   }
+  // A row's topics: the ones its data names (`uses`, on a Sheet row), or for an executive order, whose record from the Federal Register names none, the bills' own rule applied to its title (legTopicsOf in 60-legislation.js:
+  // a topic is assigned when one of its words is in the title), so a topic means the same thing on every list. A title is short, so an order often has none: the page says "Topics:" only where it has some.
+  const enfUses = a => a.uses || (a.kind === 'order' ? legTopicsOf(a) : []);
   const enfRowsOf = k => enfRows().filter(a => a.kind === k.kind);
   // Where a row is listed in the Show menu: a federal row under Federal, a state attorney general's action or a state court's case under its state; a row with neither is listed only while all
   // jurisdictions are showing.
   function enfPlaceOf(a) { return a.state ? String(a.state) : (a.level === 'federal' ? LEG_FED : ''); }
-  const enfPlaceName = place => place === LEG_FED ? ENF_FED_NAME : place === LEG_STATES ? legScopeName(LEG_STATES) : legName(place);
+  // What Federal is called in a kind's section: the body that kind is about (the President on Executive orders: its `fed`), else the agencies and courts.
+  const enfFedName = k => (k && k.fed) || ENF_FED_NAME;
+  const enfPlaceName = (place, k) => place === LEG_FED ? enfFedName(k) : place === LEG_STATES ? legScopeName(LEG_STATES) : legName(place);
   // What a place is called inside a sentence ("None listed for the states yet."): the States place (every state at once, 60-legislation.js) reads as a plural there, not as the menu's "All states".
-  const enfPlaceWords = place => place === LEG_STATES ? legScopeWords(LEG_STATES) : enfPlaceName(place);
+  const enfPlaceWords = (place, k) => place === LEG_STATES ? legScopeWords(LEG_STATES) : enfPlaceName(place, k);
+  // What a list's title says it is about: the place pinned, named for the kind (Federal is the President's on Executive orders), or every jurisdiction.
+  const enfScope = k => escapeHTML(legView.pinned ? enfPlaceName(legView.pinned, k) : 'All jurisdictions');
   const enfSlug = place => place === LEG_FED ? LEG_FED : place === LEG_STATES ? LEG_STATES : legSlug(place);
 
   /* The rows of the open section in view: the place, the search and the topics. skipTopics leaves the topics out, which is what the topic pills are counted against. */
@@ -84,13 +105,13 @@
   function enfHay(a) {
     let h = enfHayMemo.get(a);
     if (h === undefined) {
-      h = [a.title, a.body, a.what, a.outcome, a.status, a.date, a.state ? legName(a.state) : (a.level === 'federal' ? 'federal' : ''), (a.uses || []).map(legTopicLabel).join(' ')].filter(Boolean).join(' ').toLowerCase();
+      h = [a.title, a.body, a.what, a.outcome, a.status, a.date, a.state ? legName(a.state) : (a.level === 'federal' ? 'federal' : ''), enfUses(a).map(legTopicLabel).join(' ')].filter(Boolean).join(' ').toLowerCase();
       enfHayMemo.set(a, h);
     }
     return h;
   }
-  const enfTopicsOk = (a, picked) => { let ok = true; picked.forEach(id => { if ((a.uses || []).indexOf(id) < 0) ok = false; }); return ok; };
-  // The search and the topics that narrow the rows: the lists' own (enfView) on Enforcement and Cases, and the bills' (legView) on All, which shows the bills' controls and lets them apply to everything it holds.
+  const enfTopicsOk = (a, picked) => { let ok = true; picked.forEach(id => { if (enfUses(a).indexOf(id) < 0) ok = false; }); return ok; };
+  // The search and the topics that narrow the rows: the lists' own (enfView) on Executive orders, Enforcement and Cases, and the bills' (legView) on All, which shows the bills' controls and lets them apply to everything it holds.
   const enfFilt = () => activeView === 'all' ? legView : enfView;
   function enfList(skipTopics, anyPlace, kind) {   // anyPlace leaves the place out: what the map counts (its steps are every state's; legPaint then shades only the pinned state, when one is); kind says which rows (the open section's by default)
     const f = enfFilt(), words = legWords(f.q), place = anyPlace ? null : legView.pinned;
@@ -99,11 +120,11 @@
   // The topics some row of the open section bears on, in the order of LEGISLATION_TOPICS (the same list as the bills' topics, so a topic means the same thing on every section).
   function enfTopicIds() {
     const used = new Set();
-    enfRowsOf(enfCurrent()).forEach(a => (a.uses || []).forEach(id => used.add(id)));
+    enfRowsOf(enfCurrent()).forEach(a => enfUses(a).forEach(id => used.add(id)));
     return legTopicRules().rules.map(r => r.id).filter(id => used.has(id));
   }
 
-  /* The map's data on Enforcement and Cases (legPaint in 60-legislation.js shades and counts from it): the open section's rows by state, with the lists' own search and chips applied, as the bills' filters apply to the
+  /* The map's data on Executive orders, Enforcement and Cases (legPaint in 60-legislation.js shades and counts from it): the open section's rows by state, with the lists' own search and chips applied, as the bills' filters apply to the
      map on Legislation, and the place left out (but not its level: Federal counts only the federal rows, which are on no state, and All states only the states', so `level`, from legPaint; a single pinned state is left out here too, and legPaint shades only it). A federal row (an agency's action, a federal court's case) is on no state, and a row under a place with no shape (a territory) has none to colour: the legend counts
      both apart. */
   function enfMapData(kinds, level) {   // kinds: the open section's by default; All passes both. level: what the place pinned limits the map to (legPaint): 'federal' counts only the federal rows, 'state' only the states' and territories', else all
@@ -132,9 +153,9 @@
   // From a link (the router): an unknown place, a stale or mistyped link, shows every jurisdiction.
   function enfOpenPlace(slug) { legSetPinned(enfPlaceFromSlug(slug)); }
 
-  /* The map card's blocks (legPanel in 60-legislation.js), one for each kind the card holds: the key cases, then the enforcement actions, on All; the open kind alone on Enforcement and Cases. Each says what is listed for
+  /* The map card's blocks (legPanel in 60-legislation.js), one for each kind the card holds: the executive orders, then the key cases, then the enforcement actions, on All; the open kind alone on its own section. Each says what is listed for
      the place the card shows, as a count (no titles: the list below has them, as the bills' block has no previews), and where the place has rows it ends with a "See more details below" link that pins the place and takes the reader to that list (the owner, 2026-11-18: a
-     link wherever the table below has information for the place, and none where there is no data yet to show). A place with none says "None listed", never "none" (the list is kept by hand and is not complete), and has
+     link wherever the table below has information for the place, and none where there is no data yet to show). A place with none says "None listed", never "none" (the lists are not complete), and has
      no link. A kind with no row at all in the file has no block, so the card does not advertise a list that is not there. The whole country's card is not a place and has no link: the lists below are in full.
      code is null for the whole country, LEG_FED for the federal card, or a state's USPS code. */
   function enfCardBlock(code, kinds) {
@@ -142,8 +163,13 @@
       const all = enfRowsOf(k);
       if (!all.length) return '';
       const here = code ? all.filter(a => legPlaceIn(enfPlaceOf(a), code)) : all, label = capitalizeFirst(k.many);
-      if (!here.length) return `<div class="leg-block"><div class="leg-label">${label}</div><p class="leg-muted">None listed${code ? ` for ${escapeHTML(enfPlaceWords(code))}` : ''} yet.</p></div>`;
-      return `<div class="leg-block"><div class="leg-label">${label}</div><p>${legNum(here.length)} ${here.length === 1 ? k.one : k.many}${code ? '' : ', federal and in the states'}.</p>` +
+      if (!here.length) {
+        // (a state's card says why there are none of the executive orders, which are all the President's: see enfEmpty)
+        const none = k.kind === 'order' && code && code !== LEG_FED ? 'Only the President\'s orders are listed.' : `None listed${code ? ` for ${escapeHTML(enfPlaceWords(code, k))}` : ''} yet.`;
+        return `<div class="leg-block"><div class="leg-label">${label}</div><p class="leg-muted">${none}</p></div>`;
+      }
+      // (every executive order listed is the President's, so the whole country's count of them does not say "federal and in the states")
+      return `<div class="leg-block"><div class="leg-label">${label}</div><p>${legNum(here.length)} ${here.length === 1 ? k.one : k.many}${code || k.kind === 'order' ? '' : ', federal and in the states'}.</p>` +
         (code ? `<p class="leg-more"><button type="button" class="leg-more-link" data-more="${escapeHTML(code)}" data-kind="${k.kind}">See more details below</button></p>` : '') + '</div>';
     }).join('');
   }
@@ -164,7 +190,7 @@
     const pages = Math.max(1, Math.ceil(rows.length / LEG_PAGE_SIZE)), page = enfView.pages[k.kind] = Math.min(Math.max(1, enfView.pages[k.kind] || 1), pages);
     const shown = rows.slice((page - 1) * LEG_PAGE_SIZE, page * LEG_PAGE_SIZE);
     return `<section class="leg-section" data-kind="${k.kind}"><h3 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${legNum(rows.length)} ${rows.length === 1 ? k.one : k.many}</span></h3>` +
-      `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(enfRow), emptyText, 'leg-table--enf')}</div><p class="leg-source">${escapeHTML(ENF_NOTES[k.kind])}</p><nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
+      `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(k.cols || ['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(enfRow), emptyText, 'leg-table--enf')}</div><p class="leg-source">${escapeHTML(enfNote(k))}</p><nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
   }
   // The pagers are drawn once the sections are in the document (renderPager writes into a <nav>); counts is each kind's number of rows in view.
   function enfPagers(kinds, counts) {
@@ -180,11 +206,11 @@
     if (wrap) wrap.focus({ preventScroll: true });
   }
 
-  /* One row of a list. The date is the action's or the ruling's; the outcome is plain text with the status and the date it was last checked beneath it (a case moves, so a status always says
-     when it was looked at); the source is the agency's or court's own page, shown as its host, and is a link only when it is http or https. */
+  /* One row of a list. The date is the order's, the action's or the ruling's; the outcome is plain text with the status and the date it was last checked beneath it (a case moves, so a status always says
+     when it was looked at); the source is the agency's, the court's or the issuing office's own page, shown as its host, and is a link only when it is http or https. */
   function enfRow(a) {
     const url = legSafeUrl(a.url), host = url ? url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] : '';
-    const topics = (a.uses || []).map(id => escapeHTML(legTopicLabel(id)));
+    const topics = enfUses(a).map(id => escapeHTML(legTopicLabel(id)));
     const status = [a.status ? escapeHTML(a.status) : '', a.asOf ? `checked ${escapeHTML(legDateLong(a.asOf) || a.asOf)}` : ''].filter(Boolean).join(', ');
     const outcome = a.outcome ? escapeHTML(a.outcome) + (status ? `<div class="leg-status-note">${status}</div>` : '') : (status || LEG_DASH);
     return `<tr data-id="${escapeHTML(a.id)}"><td>${escapeHTML(legDateLong(a.date) || a.date || '')}</td><td>${escapeHTML(a.body || '')}</td>` +
@@ -195,24 +221,26 @@
   // How many rows of a kind are listed in the place chosen, before the search and the topics: what an empty list needs to know to say "match the search" rather than "none listed".
   const enfInPlace = k => enfRowsOf(k).filter(a => legPlaceIn(enfPlaceOf(a), legView.pinned)).length;
   function enfEmpty(k, inPlace) {
-    const place = legView.pinned, where = place ? ` in ${escapeHTML(enfPlaceWords(place))}` : '', f = enfFilt();
+    const place = legView.pinned, where = place ? ` in ${escapeHTML(enfPlaceWords(place, k))}` : '', f = enfFilt();
     if ((legWords(f.q).length || f.topics.size) && inPlace > 0) return `No ${k.many}${where} match the search and filters chosen.`;
-    return place ? `None listed for ${escapeHTML(enfPlaceWords(place))} yet.` : 'None listed yet.';
+    // (every executive order is the President's: a state is empty here for want of a source, not because no governor has issued one, and the list says so)
+    if (k.kind === 'order' && place && place !== LEG_FED) return 'Only the President\'s orders are listed: no single official source lists governors\' orders.';
+    return place ? `None listed for ${escapeHTML(enfPlaceWords(place, k))} yet.` : 'None listed yet.';
   }
 
-  /* All: both kinds' lists, one after the other, each with its own count, narrowed by the place and by the search and the topics in the bar above (on All those are the bills' own, legView). A kind with no row is left out, All has no
-     placeholder, and with no row of either kind the whole area is hidden. The order is the tab's Sort setting. */
+  /* All: every kind's list, one after the other, each with its own count, narrowed by the place and by the search and the topics in the bar above (on All those are the bills' own, legView). A kind with no row is left out, All has no
+     placeholder, and with no row of any kind the whole area is hidden. The order is the tab's Sort setting. */
   function enfRenderAll(live, note) {
     const kinds = ENF_KINDS_ALL.filter(k => enfRowsOf(k).length), lists = document.getElementById('enfLists');
     live.hidden = !kinds.length;
     note.hidden = true;
     if (!lists) return;
     enfSyncPages();
-    const place = legView.pinned, scope = escapeHTML(place ? enfPlaceName(place) : 'All jurisdictions'), order = enfSorters[legView.sort] || enfSorters.recent, counts = {};
+    const order = enfSorters[legView.sort] || enfSorters.recent, counts = {};
     lists.innerHTML = kinds.map(k => {
       const rows = enfList(false, false, k).sort(order);
       counts[k.kind] = rows.length;
-      return enfSection(k, rows, enfEmpty(k, enfInPlace(k)), scope);
+      return enfSection(k, rows, enfEmpty(k, enfInPlace(k)), enfScope(k));
     }).join('');
     enfPagers(kinds, counts);
   }
@@ -230,7 +258,7 @@
     // The lists' own controls (the chips, the search and the result line, in the shared bars above the map) go while there is nothing to narrow.
     ['enfTopicPills', 'enfSearchWrap', 'enfSortPair', 'enfResultRow'].forEach(id => { const el = document.getElementById(id); if (el) el.hidden = !all.length; });
     if (!all.length) { legPaint(); return; }   // (the map's legend says there is nothing to shade)
-    const place = legView.pinned;   // the Show menu is the shared one (its Federal entry is renamed for these sections by govViewChanged in 60-legislation.js)
+    // the place is the shared one (legView.pinned, chosen in the Show menu, whose Federal entry is named for the section by govViewChanged in 60-legislation.js)
     const search = document.getElementById('enfSearch');
     if (search) { search.placeholder = `Search the ${k.many}…`; search.setAttribute('aria-label', `Search the ${k.many}`); }
     // the order is the tab's one setting (legView.sort), so the menu says what the bills' menu says; the bills' Status orders are not ones a list has (a row has no stage), so a list under one is ordered most recent
@@ -258,21 +286,21 @@
     const line = document.getElementById('enfResultLine');
     if (line) line.textContent = `${legNum(shown.length)} of ${legNum(all.length)} ${all.length === 1 ? k.one : k.many}.`;
     // The list, with its count, in the order the Sort menu says (newest first until it is changed).
-    const scope = escapeHTML(place ? enfPlaceName(place) : 'All jurisdictions'), lists = document.getElementById('enfLists');
+    const lists = document.getElementById('enfLists');
     if (lists) {
       enfSyncPages();
       const rows = shown.slice().sort(enfSorters[legView.sort] || enfSorters.recent);
-      lists.innerHTML = enfSection(k, rows, enfEmpty(k, enfInPlace(k)), scope);
+      lists.innerHTML = enfSection(k, rows, enfEmpty(k, enfInPlace(k)), enfScope(k));
       enfPagers([k], { [k.kind]: rows.length });
     }
     // The map is shaded from the same rows (the search and the topics, not the place), so it is drawn again whenever the list is: after the topics a section lacks were dropped above, too.
     legPaint();
   }
 
-  // The place is shared by the four sections and chosen in the shared Show menu or on the shared map: legSetPinned (60-legislation.js) calls this when it changes, and when Enforcement or Cases is open the list is
+  // The place is shared by the five sections and chosen in the shared Show menu or on the shared map: legSetPinned (60-legislation.js) calls this when it changes, and when Executive orders, Enforcement or Cases is open the list is
   // drawn again and the place goes in the address.
   function enfPlaceChanged() {
-    if (activeView === 'enforcement' || activeView === 'cases') { enfRender(); setHash(enfRoute()); }
+    if (enfIsList()) { enfRender(); setHash(enfRoute()); }
     else if (activeView === 'all') enfRender();   // All lists the place too, and its address carries none
   }
   function enfFiltersChanged() { enfRender(); }
