@@ -16,7 +16,7 @@ The first tab of the Policy group (`#agendaArea`; alphabetical, so ahead of Land
 _Avoid_: Agenda (its old name, still in the internal names), Paper (the tab shows an excerpt of the paper), Report
 
 **Pathway** (Brief; `pathways` in `data/agenda-data.js`):
-One of the brief's four headings, each with two ideas: (1) Modernize the Social Contract for an AI-Driven Economy, (2) Protect & Empower Workers, (3) Shape Fair and Competitive AI Markets, (4) Mitigate AI's Role in Exacerbating the Affordability Crisis. The brief's own introduction lists them in this order, and they are the Landscape's four areas in the Landscape's order (Economic Security, Labor & Worker Rights, AI Governance, Mitigating Harms), so each wears its area's colour. Our short names for the pills are Social contract, Workers, Markets and Affordability.
+One of the brief's four headings, each with two ideas: (1) Modernize the Social Contract for an AI-Driven Economy, (2) Protect & Empower Workers, (3) Shape Fair and Competitive AI Markets, (4) Mitigate AI's Role in Exacerbating the Affordability Crisis. The brief's own introduction lists them in this order, and they are the Landscape's four areas in the Landscape's order (Economic Security, Labor & Worker Rights, AI Market Shaping, Mitigating Harms), so each wears its area's colour. Our short names for the pills are Social contract, Workers, Markets and Affordability.
 _Avoid_: Section (a section of the page is any of introduction, pathway, conclusion or sources), Area (that is the Landscape's word for the same four)
 
 **Idea** (Brief; `ideas` in a pathway):
@@ -134,7 +134,7 @@ One of 11 granular policy groupings on a policy (`safety-net`, `labor-rights`, `
 _Avoid_: Policy area, merged category
 
 **Merged Category** (or **Policy Area**):
-One of 4 top-level groupings — Economic Security, Labor & Worker Rights, AI Governance, Mitigating Harms — that the 11 raw categories roll up into via `CATEGORY_MERGE_MAP`, defined in `MERGED_POLICY_CATEGORIES`. These are the four pathways of `becky_brief.md`, in Becky's order, and that key order is the render order: the Policy Map's four rows top→bottom, and the order of the menus of the Links and Compare views. Two departures from the brief are deliberate and documented at the definition: tax and ownership policy sits in AI Governance rather than Economic Security, and surveillance splits by setting (workplace → Labor & Worker Rights, consumer/public + civil rights → Mitigating Harms). Mitigating Harms is thin pending new policy cards; an empty merged category is skipped at render, not drawn blank.
+One of 4 top-level groupings — Economic Security, Labor & Worker Rights, AI Market Shaping, Mitigating Harms — that the 11 raw categories roll up into via `CATEGORY_MERGE_MAP`, defined in `MERGED_POLICY_CATEGORIES`. These are the four pathways of `becky_brief.md`, in Becky's order, and that key order is the render order: the Policy Map's four rows top→bottom, and the order of the menus of the Links and Compare views. Two departures from the brief are deliberate and documented at the definition: tax and ownership policy sits in AI Market Shaping rather than Economic Security (worker ownership expansion is the exception: the owner moved it to Labor & Worker Rights on 2026-12-03), and surveillance splits by setting (workplace → Labor & Worker Rights, consumer/public + civil rights → Mitigating Harms). Mitigating Harms is thin pending new policy cards; an empty merged category is skipped at render, not drawn blank.
 _Avoid_: Category, policy group
 
 **Policy Link**:
