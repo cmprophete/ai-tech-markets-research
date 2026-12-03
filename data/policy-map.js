@@ -10,6 +10,10 @@
 const POLICY_MAP = {
   archived: [
     "min-wage-indexing",
+    "ai-preclearance",
+    "profit-sharing-mandate",
+    "universal-basic-services",
+    "universal-basic-income",
     "global-min-tax",
   ],
   featured: [
