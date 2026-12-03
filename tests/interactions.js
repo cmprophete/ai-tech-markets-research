@@ -193,6 +193,10 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const fs = require('fs'), path = require('path');
   const { w, d, errors } = load('index.html', '#brief');
   const A = w.eval('AGENDA_DATA'), POL = w.eval('POLICY_DATA'), AREAS = w.eval('Object.keys(MERGED_POLICY_CATEGORIES)');
+  // The cards the Sheet has archived (data/policy-map.js). A pointer in the Brief's data may name one: the page drops it from its row (agRelatedHTML) and it
+  // comes back by itself when the card does, so the data keeps it (docs/agenda.md) and the checks below allow for it. onSite: a card the page shows.
+  const ARCH = JSON.parse(w.eval('JSON.stringify((typeof POLICY_MAP !== "undefined" && POLICY_MAP && POLICY_MAP.archived) || [])'));
+  const onSite = id => POL.some(p => p.id === id), shownRel = ids => ids.filter(onSite);
   const ideas = A.pathways.flatMap(p => p.ideas);
   const plain = s => s.replace(/\*/g, '').replace(/\[\^(\d+)\]/g, '$1');          // the data's markup as the page shows it: the marks gone, a footnote mark as its number
   const noMarks = s => s.replace(/\*/g, '').replace(/\[\^\d+\]/g, '');
@@ -237,7 +241,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const first = ideas[0], list0 = first.blocks.find(b => b.list).list;
   ok('the first idea has the brief\'s four emerging ideas as a list, each led by a bold run-in that ends in a colon', list0.length === 4 && list0.every(it => /:$/.test(it.lead)), list0.map(it => it.lead).join(' | '));
   const rel = ideas.flatMap(i => [...i.related, ...i.blocks.filter(b => b.list).flatMap(b => b.list.flatMap(it => it.related))]);
-  ok('every "On the Landscape" pointer names a policy card that exists', rel.length > 0 && rel.every(id => POL.some(p => p.id === id)), rel.filter(id => !POL.some(p => p.id === id)).join());
+  ok('every "On the Landscape" pointer names a policy card that exists, or one the Sheet has archived (the page drops that one from its row; a typo in an id still fails here)', rel.length > 0 && rel.every(id => onSite(id) || ARCH.includes(id)), rel.filter(id => !onSite(id) && !ARCH.includes(id)).join());
 
   /* ── the tab ── */
   const btn = d.getElementById('viewAgenda');
@@ -348,13 +352,13 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   /* ── "On the Landscape" ── */
   ideas.forEach(i => { if (!isOpen(i.id)) fire(idea(i.id).querySelector('.ag-idea-btn')); });   // every idea open for the next checks ('public-ai' already is)
   const got = i => [...idea(i.id).querySelectorAll('.ag-idea-body > .ag-related .ag-pol')].map(b => b.dataset.pol);
-  ok('each idea\'s "On the Landscape" row has the data\'s pointers, in the data\'s order, and an idea with none has no row', ideas.every(i => got(i).join() === i.related.join()) && !idea('energy-costs').querySelector('.ag-related'),
-     ideas.map(i => got(i).join('+') + '/' + i.related.join('+')).join(' ; '));
+  ok('each idea\'s "On the Landscape" row has the data\'s pointers (less any card the Sheet has archived), in the data\'s order, and an idea with none has no row', ideas.every(i => got(i).join() === shownRel(i.related).join()) && !idea('energy-costs').querySelector('.ag-related'),
+     ideas.map(i => got(i).join('+') + '/' + shownRel(i.related).join('+')).join(' ; '));
   ok('each of the four emerging ideas has its own pointers: unemployment insurance and its reskilling, health coverage, an income floor, the shorter workweek',
-     [...idea('resiliency').querySelectorAll('.ag-li')].map(li => [...li.querySelectorAll('.ag-pol')].map(b => b.dataset.pol).join('+')).join('|') === list0.map(it => it.related.join('+')).join('|'));
+     [...idea('resiliency').querySelectorAll('.ag-li')].map(li => [...li.querySelectorAll('.ag-pol')].map(b => b.dataset.pol).join('+')).join('|') === list0.map(it => shownRel(it.related).join('+')).join('|'));
   const pols = [...d.querySelectorAll('#agendaRoot .ag-pol')];
   ok('a pointer is labelled with the card\'s own title and carries the colour of the Landscape row that card is in',
-     pols.length === rel.length && pols.every(b => b.textContent === POL.find(p => p.id === b.dataset.pol).title && b.style.getPropertyValue('--cat-color') === tileColor[b.textContent]),
+     pols.length === shownRel(rel).length && pols.every(b => b.textContent === POL.find(p => p.id === b.dataset.pol).title && b.style.getPropertyValue('--cat-color') === tileColor[b.textContent]),
      pols.filter(b => b.style.getPropertyValue('--cat-color') !== tileColor[b.textContent]).map(b => b.textContent + ' ' + b.style.getPropertyValue('--cat-color') + '/' + tileColor[b.textContent]).join(' ; '));
   fire(idea('public-ai').querySelector('.ag-pol'));
   ok('pressing a pointer opens that policy\'s dialog over the page, and the page stays on the Brief',
@@ -1170,6 +1174,13 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
      Array.isArray(archived) && archived.every(id => typeof id === 'string' && every.includes(id)) && new Set(archived).size === archived.length, JSON.stringify(archived));
   ok('the page shows every card except the archived ones, in their order, with no console errors', sameList(idsOf(real), every.filter(id => !archived.includes(id))) && real.errors.length === 0, `${idsOf(real).length} of ${every.length}`);
   ok('the Landscape has one card fewer for each archived one', shown(real) === shown(none) - archived.length && shown(none) === every.length, `${shown(real)} shown, ${shown(none)} with none archived`);
+  // A card's words may name an archived card with a {{pol:id|words}} token: the page prints the words as plain text (injectPolicyLinks), so the page's own data check
+  // does not count it as a mistake, while a token that names no card at all still is one. The token is laid on the first card in a field of its own, which no Doc overlay
+  // touches, and it names the second card.
+  const tokenPage = (archivedIds, id) => load('index.html', '#policy', { transform: withMap(`const POLICY_MAP = { archived: ${JSON.stringify(archivedIds)} };\nPOLICY_DATA[0].testNote = '{{pol:${id}|a test link}}';`) });
+  const toArchived = tokenPage([every[1]], every[1]), toNothing = tokenPage([], 'zz-no-such-card');
+  ok('a {{pol:}} token that names an archived card is not a data problem (the page prints its words as plain text), and one that names no card at all still is',
+     toArchived.errors.length === 0 && toNothing.errors.some(e => /data validation: 1 problem/.test(e)), `archived: [${toArchived.errors.join(' | ')}]; no card: [${toNothing.errors.join(' | ')}]`);
   const syn = open(load('index.html', '#policy', { transform: withMap('const POLICY_MAP = { archived: ["min-wage-indexing", "no-such-card"] };') }));
   const menuIds = [...syn.d.querySelectorAll('#polLinksPick option')].map(o => o.value), neighbours = [...syn.d.querySelectorAll('.pol-links-tile')].map(t => t.dataset.go);
   ok('an archived card is not in the Links view\'s menu, a card that pointed at it has no tile for it, an id that is no card is ignored, and nothing logs an error',
