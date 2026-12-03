@@ -550,5 +550,65 @@
     "panelLabelledBy": "viewGovernment",
     "announce": "Government action: All view",
     "hash": "#all"
+  },
+  "#orders": {
+    "errors": [],
+    "bodyClasses": [
+      "orders-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: Executive orders view",
+    "hash": "#orders"
+  },
+  "#orders/federal": {
+    "errors": [],
+    "bodyClasses": [
+      "orders-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: Executive orders view",
+    "hash": "#orders/federal"
+  },
+  "#orders/texas": {
+    "errors": [],
+    "bodyClasses": [
+      "orders-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: Executive orders view",
+    "hash": "#orders/texas"
+  },
+  "#orders/nowhere": {
+    "errors": [],
+    "bodyClasses": [
+      "orders-view"
+    ],
+    "nav": [
+      "viewGovernment"
+    ],
+    "navSelected": [
+      "viewGovernment"
+    ],
+    "panelLabelledBy": "viewGovernment",
+    "announce": "Government action: Executive orders view",
+    "hash": "#orders"
   }
 }
