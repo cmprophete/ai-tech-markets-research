@@ -38,8 +38,8 @@ list and keep the branch's other edits. Policy-card wording has one writer too, 
 policy author (the verbatim rule below). **The key cases and the enforcement actions work the same way:** the Sheet's `cases` and
 `enforcement` tabs are the master, and the same daily sync (the second step of `research-sync.yml`, through `tools/actions.py`) is the only
 writer of `content/cases.csv`, `content/enforcement.csv` and `data/legislation-actions.js`, so a branch never commits those three, a row
-reaches the site only when its `status` is `approved`, and `python3 tools/actions.py check` (safe anywhere) fails on a hand edit. **The executive orders have no Sheet tab at all:** `tools/orders.py` reads them every day from the Federal Register
-(the third step of `research-sync.yml`; no key, nothing to set up) and is the only writer of `data/executive-orders.js`, so a branch never commits it;
+reaches the site only when its `status` is `approved`, and `python3 tools/actions.py check` (safe anywhere) fails on a hand edit. **The executive orders have no Sheet tab at all:** `tools/orders.py` reads them every day, the President's from the Federal Register and four governors' (California,
+Illinois, Missouri, New York) from each state's own pages through `tools/state_orders.py` (the third step of `research-sync.yml`; no key, nothing to set up) and is the only writer of `data/executive-orders.js`, so a branch never commits it;
 `python3 tools/orders.py check` is safe anywhere, `build` only in a scratch copy or the sync Action ([`docs/legislation-sources.md`](docs/legislation-sources.md)). **A policy card that has a Google Doc has one writer too, the Doc:**
 `tools/policy_docs.py` carries its text into `data/policy-text.js`, which is generated and never hand-edited (`check` is safe
 anywhere; `build` only in a scratch copy or the sync Action; [`docs/policy-doc-sync.md`](docs/policy-doc-sync.md)). Which cards the `policy map`
