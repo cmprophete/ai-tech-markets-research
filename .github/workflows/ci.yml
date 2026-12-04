@@ -16,10 +16,11 @@ name: Checks
 #                             tools/actions.py no longer keeps its rules or round-trips the file.
 #   Executive orders data validates
 #                             data/executive-orders.js is not what tools/orders.py writes (edited by hand),
-#                             or a row is incomplete. Offline: it never reads the Federal Register.
+#                             or a row is incomplete. Offline: it never reads the Federal Register or a state.
 #   Executive orders tool self-test
 #                             tools/orders.py no longer applies the "about AI" rule or reads the Office's
-#                             notes as it should (canned data, no network).
+#                             notes as it should, or tools/state_orders.py no longer reads a state's pages as
+#                             it should (canned pages, no network).
 #   Policy Doc tool self-test tools/policy_docs.py or tools/docx_reader.py no longer reads a nasty fixture exactly, refuses
 #   Policy Doc tool tests     one it should, or catches a deliberate breakage (see docs/policy-doc-sync.md).
 #   Policy map data validates data/policy-map.js lists a card that is not on the site, or was edited by hand.
