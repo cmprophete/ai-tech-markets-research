@@ -40,24 +40,29 @@ name: Sync research from Google Sheet
 # Only rows whose `status` is "approved" reach the site. A published tab is readable by anyone
 # with its link, rows under review and the `notes` column included.
 #
-# ── THE EXECUTIVE ORDERS (read from the Federal Register: no Sheet tab, nothing to set up) ──
+# ── THE EXECUTIVE ORDERS (the Federal Register and four states' own pages: no Sheet tab, nothing to set up) ──
 # The executive orders about AI are not kept by hand and are not in the Sheet. A third step reads
-# them from the Federal Register's own public API and is the only writer of
-# data/executive-orders.js (tools/orders.py; which orders count as about AI, and what "status"
-# means, are in docs/legislation-sources.md). It needs no variable and no secret. It reads the
-# list of every order since 2019 in one request, then the text only of the orders published since
-# the last one it kept, one request every second and a half, so on a day with no new order it
-# takes a few seconds. If the Federal Register cannot be reached, or sends something the tool
-# does not trust (an empty list, fewer orders than it read before), the step fails, the file is
-# left exactly as it was, and the run ends red like the cases and enforcement step.
+# the President's from the Federal Register's own public API and a governor's from each state's
+# own pages (Illinois, Missouri, New York and California), and is the only writer of
+# data/executive-orders.js (tools/orders.py and tools/state_orders.py; which orders count as about
+# AI, what "status" means and what each state's page gives are in docs/legislation-sources.md).
+# It needs no variable and no secret. It reads each source's list in a request or a few, then the
+# text only of the orders after the last one it kept, one request every second and a half, so on
+# a day with no new order it takes about a minute (the states' lists are paged). If the Federal
+# Register cannot be reached, or sends something the tool does not trust (an empty list, fewer
+# orders than it read before), the step fails, the file is left exactly as it was, and the run
+# ends red like the cases and enforcement step. A STATE is read on its own: when its site will
+# not answer, or sends a page the reader does not recognise (a state has changed its website),
+# that state keeps its last good read, the President's orders and the other states are written
+# all the same and pushed, and the run ends red naming the state.
 #
 # ── WHEN IT FAILS ──
 # A failed run changes nothing on the site, so it can go unnoticed for days (it did, in
 # November 2026). So when any step fails, a final step opens one issue titled
 # "Research sync failed", or adds a comment to the one already open, with what the sync
 # printed and a link to the run. A bad row in the cases and enforcement tabs, or a failed
-# read of the Federal Register, which leaves the research synced, is reported the same way and
-# the issue says so. The first run that
+# read of the Federal Register or of a state, which leaves the research synced, is reported the
+# same way and the issue says so. The first run that
 # succeeds afterwards closes the issue with a comment. It uses the built-in token (the
 # `issues: write` permission below) and the `gh` that ships on the runner: no secrets.
 # GitHub also emails whoever last edited the `cron:` line when a scheduled run fails, but
@@ -126,10 +131,10 @@ jobs:
             python3 tools/actions.py build --cases "$CASES_URL" --enforcement "$ENFORCEMENT_URL"
           } 2>&1 | tee "$RUNNER_TEMP/actions-sync.log"
 
-      - name: Read the executive orders from the Federal Register and rebuild
+      - name: Read the executive orders from the Federal Register and four states, and rebuild
         id: orders
-        continue-on-error: true    # the Federal Register being down must not hold back the research
-        timeout-minutes: 60        # a day's read is seconds; a full re-read (the file deleted) takes up to half an hour
+        continue-on-error: true    # a source being down must not hold back the research, and a state being down must not hold back the rest of the orders
+        timeout-minutes: 60        # a day's read is a minute or two; a full re-read (the file deleted) takes up to forty minutes
         env:
           PYTHONUNBUFFERED: "1"
         run: |
@@ -147,11 +152,11 @@ jobs:
             git config user.name  "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add $FILES
-            git commit -m "Sync research, cases and enforcement from Google Sheet, executive orders from the Federal Register"
+            git commit -m "Sync research, cases and enforcement from Google Sheet, executive orders from the Federal Register and the states"
             git push
           fi
 
-      - name: End red if the cases and enforcement pull or the executive orders read failed
+      - name: End red if the cases and enforcement pull or the executive orders read failed (any of its sources)
         if: steps.actions.outcome == 'failure' || steps.orders.outcome == 'failure'
         env:
           ACTIONS_OUTCOME: ${{ steps.actions.outcome }}
@@ -161,7 +166,7 @@ jobs:
             echo "::error::The cases and enforcement tabs were NOT synced: the step above names the row to fix. The research was synced."
           fi
           if [ "$ORDERS_OUTCOME" = "failure" ]; then
-            echo "::error::The executive orders were NOT read from the Federal Register: the step above says why, and data/executive-orders.js is as it was. The research was synced."
+            echo "::error::The executive orders were NOT all read: the step above says which source (the Federal Register, or a state) and why. A source that failed keeps its last good read in data/executive-orders.js, and the rest was written. The research was synced."
           fi
           exit 1
 
@@ -190,7 +195,7 @@ jobs:
               elif [ "$ACTIONS_OUTCOME" = "failure" ]; then
                 echo "The research tab was synced, but the cases and enforcement tabs were not, so those two lists stay at the last good sync until this is fixed."
               else
-                echo "The research tab was synced, but the executive orders were not read from the Federal Register, so that list stays at the last good read until this is fixed."
+                echo "The research tab was synced, but the executive orders were not all read (the log below names the source: the Federal Register, or a state), so the part that failed stays at its last good read until this is fixed."
               fi
             else
               echo "The daily research sync failed, so the site's research list stays at the last good sync until this is fixed."
@@ -233,7 +238,7 @@ jobs:
             fi
             echo
             if [ "$ORDERS_OUTCOME" = "failure" ] && [ "$ACTIONS_OUTCOME" != "failure" ] && [ "$BUILD_OUTCOME" != "failure" ]; then
-              echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says the Federal Register could not be reached, start the sync again later from the Actions tab (Run workflow); if it says it did not trust what it was sent, the tool refused to write it and the list on the site is unchanged. The next run that succeeds closes this issue."
+              echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says a site could not be reached, start the sync again later from the Actions tab (Run workflow); a state that is not reached keeps its last good read and the other sources are written. If it says a state's page was not what the reader expects (the state has changed its website), or that the Federal Register sent something the tool did not trust, the tool refused to write that part and the list on the site is unchanged for it: the reader in tools/state_orders.py needs a fix. The next run that succeeds closes this issue."
             else
               echo "To fix it, correct the row the message names in the Google Sheet, then start the sync again from the Actions tab (Run workflow). The next run that succeeds closes this issue."
             fi
