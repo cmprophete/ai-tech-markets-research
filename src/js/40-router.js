@@ -66,7 +66,7 @@
     legislation:        { view: 'legislation' },
     enforcement:        { view: 'enforcement' },
     cases:              { view: 'cases' },
-    orders:             { view: 'orders' },   // the President's executive orders about AI: data/executive-orders.js, written every day from the Federal Register (no Sheet tab)
+    orders:             { view: 'orders' },   // the executive orders about AI, the President's and four governors': data/executive-orders.js, written every day from the Federal Register and the states' own pages (no Sheet tab)
   };
   // Reverse map, for currentRoute(). First key wins, so `papers` is the canonical name of the
   // cards view (the retired aliases after it never are).
