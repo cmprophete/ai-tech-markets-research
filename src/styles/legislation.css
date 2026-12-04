@@ -246,6 +246,8 @@
      do not wrap into towers, Matter takes the most, Outcome and Source the rest. */
   #enforcementArea { margin-top: 38px; }
   .enf-title { font-weight: 600; color: var(--headline); }
+  /* a state's own one-line description of an order can run to a paragraph (Missouri's does): four lines show, and the whole of it is in the tooltip and on the order's own page (the Source column) */
+  .enf-what-long { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .leg-table .leg-col-matter { min-width: 300px; }
   .leg-table--enf th:nth-child(1) { width: 13%; min-width: 132px; }
   .leg-table--enf th:nth-child(2) { width: 16%; min-width: 130px; }
