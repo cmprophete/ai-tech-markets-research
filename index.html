@@ -2147,6 +2147,8 @@
      do not wrap into towers, Matter takes the most, Outcome and Source the rest. */
   #enforcementArea { margin-top: 38px; }
   .enf-title { font-weight: 600; color: var(--headline); }
+  /* a state's own one-line description of an order can run to a paragraph (Missouri's does): four lines show, and the whole of it is in the tooltip and on the order's own page (the Source column) */
+  .enf-what-long { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .leg-table .leg-col-matter { min-width: 300px; }
   .leg-table--enf th:nth-child(1) { width: 13%; min-width: 132px; }
   .leg-table--enf th:nth-child(2) { width: 16%; min-width: 130px; }
@@ -4606,7 +4608,7 @@
     legislation:        { view: 'legislation' },
     enforcement:        { view: 'enforcement' },
     cases:              { view: 'cases' },
-    orders:             { view: 'orders' },   // the President's executive orders about AI: data/executive-orders.js, written every day from the Federal Register (no Sheet tab)
+    orders:             { view: 'orders' },   // the executive orders about AI, the President's and four governors': data/executive-orders.js, written every day from the Federal Register and the states' own pages (no Sheet tab)
   };
   // Reverse map, for currentRoute(). First key wins, so `papers` is the canonical name of the
   // cards view (the retired aliases after it never are).
@@ -4751,7 +4753,7 @@
   /* ── Executive orders, Enforcement and Cases ────────────────────────────────────────────────────────────────────
      Three of the five sections of the Government action tab (All and Legislation, the others, are 60-legislation.js). Executive orders lists what the President has ordered about AI, Enforcement what agencies and attorneys general have done about it, and Cases what courts
      have decided or are deciding. Enforcement and Cases are rows of LEGISLATION_ACTIONS (data/legislation-actions.js, which tools/actions.py generates from the `enforcement` and `cases` tabs of the Google Sheet and nobody edits by hand: the row format is at the top of that file, and the rules for filling a row in, which are strict, are in content/README.md). Executive orders are
-     EXECUTIVE_ORDERS (data/executive-orders.js, which tools/orders.py generates every day from the Federal Register, with no Sheet tab and nothing by hand: the owner, 2026-12-03, "it should be automatic and synced from the data sources"), and enfRows joins the two. They are ONE list
+     EXECUTIVE_ORDERS (data/executive-orders.js, which tools/orders.py generates every day from the Federal Register and, for four states, from each state's own pages (tools/state_orders.py: California, Illinois, Missouri and New York, the owner's list of 2026-12-04), with no Sheet tab and nothing by hand: the owner, 2026-12-03, "it should be automatic and synced from the data sources"), and enfRows joins the two. They are ONE list
      drawn three times: the open view (orders, enforcement or cases, activeView) says which kind of row is listed, and the three share the list's area (#enforcementArea), the search and the topic chips and, with Legislation, the toolbar, the Show menu and the map (the Government action area, src/views/60-legislation.html). While the
      data has no row of the kind the section is the placeholder it was (the note in src/views/60-legislation.html, under the tab's one masthead); the first row of the kind turns its list on, so nothing about
      a section changes on the live site until its first row is in the data (a row approved in the Sheet, or the sync's first read of the Federal Register).
@@ -4759,7 +4761,7 @@
      One tab, five sections, one PLACE. The nav has one tab, Government action; a switch in the toolbar (src/views/60-legislation.html) moves between Legislation, Executive orders, Enforcement, Cases and All, and each section
      has an address of its own (#orders, #cases, #enforcement, #legislation). A jurisdiction is a filter here, not a home, so the place chosen in the Show menu or on the map is SHARED by every section (legView.pinned in
      60-legislation.js): pick Texas on one and it is still Texas on the others. "Federal" is a different body in each section, Congress on Legislation, the President on Executive orders and the federal agencies and courts on Enforcement and Cases (a kind's `fed`), and the menus say so. A
-     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed (every executive order is the President's, because no single official source lists governors', so a state is empty on Executive orders and says why: enfEmpty, enfCardBlock). The address carries the place (#enforcement/texas,
+     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed (an executive order is the President's, which is federal, or a governor's in one of the four states that are read, which carries its state; any other state is empty on Executive orders and says it is NOT READ YET, never that it has none: no one has checked, enfEmpty, enfCardBlock). The address carries the place (#enforcement/texas,
      #cases/federal, #cases/states for every state at once: the States button, 2026-11-24), so a link opens the section on it, and the map's card on Legislation (legPanel) counts the rows of the place it shows and links to each section that has some (enfCardBlock): the card is
      the one-screen summary of a place, and the sections are where its detail is.
 
@@ -4788,7 +4790,7 @@
   const ENF_KINDS = [
     { kind: 'enforcement', view: 'enforcement', one: 'enforcement action', many: 'enforcement actions', tag: 'action', tags: 'actions' },   // tag and tags: the short names the map's legend counts in
     { kind: 'case',        view: 'cases',       one: 'key case',           many: 'key cases',           tag: 'case',   tags: 'cases' },
-    { kind: 'order',       view: 'orders',      one: 'executive order',    many: 'executive orders',    tag: 'order',  tags: 'orders', cols: ['Date signed', 'Signed by', 'Order', 'Status', 'Source'], fed: 'Federal (President)' },
+    { kind: 'order',       view: 'orders',      one: 'executive order',    many: 'executive orders',    tag: 'order',  tags: 'orders', cols: ['Date', 'Signed by', 'Order', 'Status', 'Source'], fed: 'Federal (President)' },
   ];
   // The order All holds them in, in its card and on its page (the owner, 2026-11-18: the bills, "and then cases and enforcement"; the midterm results that came before the bills were removed on 2026-11-23): the executive orders (added 2026-12-03, second in the switch and so right after the bills here), then the key cases, then the enforcement actions. Chosen by name, so a kind added to ENF_KINDS never moves another.
   const ENF_KINDS_ALL = ['order', 'case', 'enforcement'].map(name => ENF_KINDS.find(k => k.kind === name));
@@ -4801,13 +4803,27 @@
   // carry, now that the masthead is the tab's and one for all five sections: an allegation is not a finding; a ruling is only what that court held.
   const ENF_NOTES = {
     enforcement: "Each entry is checked against the agency's or attorney general's own page before it goes in, and an allegation is described as an allegation: most actions end in a settlement with no admission. The list is kept by hand and is not complete: a place with none listed may still have actions we have not added.",
-    order: "This list is read from the Federal Register every day: an order is listed when its title names AI or its text names it at least ten times, so one that mentions AI only in passing is not. The status is the Office of the Federal Register's own record of what a later order did to it. \"No revocation recorded\" is not a statement that the order is in force: it does not say whether a court has blocked it (see Cases) or whether it ended by its own terms. Only the President's orders are read, because no single official source lists governors'.",
+    order: "This list is read every day: the President's orders from the Federal Register, and a governor's from the state's own pages, one state at a time. An order is listed when its title names AI or its text names it at least ten times, so one that mentions AI only in passing is not. The President's status is the Office of the Federal Register's own record of what a later order did to it; a governor's is only what the state publishes, and where it publishes none the row says so. \"No revocation recorded\" is not a statement that the order is in force: it does not say whether a court has blocked it (see Cases) or whether it ended by its own terms.",
     case: "Each entry is checked against the court's own page before it goes in. A ruling is only what that court held, and a case can still change. The list is kept by hand and is not complete: a place with none listed may still have cases we have not added.",
   };
-  // The note under a list. The orders' ends with how far the Federal Register has been read (EXECUTIVE_ORDERS_READ in data/executive-orders.js): the one date a reader needs to trust that the list is current.
+  /* The states whose governors' orders are read: EXECUTIVE_ORDERS_READ.states in data/executive-orders.js, one record for each (what tools/state_orders.py read, and how far). Only that record says a state was read, so the page never calls a state "read" on
+     its own say-so, and a file with no such record (the President's orders alone) has none. A state that is not in it has not been read: the page says so, and never that it has no orders, which no one has checked. */
+  const enfStates = () => (typeof EXECUTIVE_ORDERS_READ !== 'undefined' && EXECUTIVE_ORDERS_READ && Array.isArray(EXECUTIVE_ORDERS_READ.states)) ? EXECUTIVE_ORDERS_READ.states : [];
+  const enfStateRead = code => enfStates().find(s => s.code === code) || null;
+  // What was read for a state, as the phrase "its governor's ___ were read": its orders, or (California, which publishes no list of them) the press releases that announce them.
+  const enfReadWhat = s => s.unit === 'orders' ? 'orders' : `${s.unit} about orders`;
+  const ENF_NOT_READ = 'Not read yet: no single official source lists governors\' orders, so each state is added from its own pages.';
+  // The note under a list, a paragraph at a time. The orders' ends with how far each source has been read (EXECUTIVE_ORDERS_READ in data/executive-orders.js): the dates a reader needs to trust that the list is current, and the states that have been read at all.
+  // A state that is not read the way the others are (California: through the Governor's press releases, because he publishes no list) says how, in the words the file's record of it carries.
   function enfNote(k) {
-    const read = (typeof EXECUTIVE_ORDERS_READ !== 'undefined' && EXECUTIVE_ORDERS_READ && EXECUTIVE_ORDERS_READ.latest) || null;
-    return ENF_NOTES[k.kind] + (k.kind === 'order' && read ? ` Last order read: Executive Order ${read.number}, published ${legDateLong(read.published) || read.published}.` : '');
+    const read = (typeof EXECUTIVE_ORDERS_READ !== 'undefined' && EXECUTIVE_ORDERS_READ && EXECUTIVE_ORDERS_READ.latest) || null, out = [];
+    out.push(ENF_NOTES[k.kind] + (k.kind === 'order' && read ? ` Last order read: Executive Order ${read.number}, published ${legDateLong(read.published) || read.published}.` : ''));
+    const states = k.kind === 'order' ? enfStates() : [];
+    if (states.length) {
+      out.push(`States read so far: ${states.map(s => `${s.name} (${legNum(s.orders)} ${s.unit} read since ${legDateLong(s.from) || s.from}, the latest ${s.latest.number ? `Executive Order ${s.latest.number}, ` : ''}${legDateLong(s.latest.date) || s.latest.date})`).join('; ')}. Every other state is not read yet, so a place that shows none may still have orders we have not added.`);
+      states.filter(s => s.unit !== 'orders' && s.how).forEach(s => out.push(`${s.name}: ${s.how}.`));
+    }
+    return out;
   }
   let enfSig = '';   // what was in view when the pages were last put right (enfSyncPages)
   let enfSearchTimer;   // the pause before the search box narrows the list (the Reset button cancels a pending one)
@@ -4914,12 +4930,13 @@
       if (!all.length) return '';
       const here = code ? all.filter(a => legPlaceIn(enfPlaceOf(a), code)) : all, label = capitalizeFirst(k.many);
       if (!here.length) {
-        // (a state's card says why there are none of the executive orders, which are all the President's: see enfEmpty)
-        const none = k.kind === 'order' && code && code !== LEG_FED ? 'Only the President\'s orders are listed.' : `None listed${code ? ` for ${escapeHTML(enfPlaceWords(code, k))}` : ''} yet.`;
+        // (a state's card says whether its governor's orders were read, none of them about AI, or not read at all, which is not the same: see enfEmpty)
+        const st = k.kind === 'order' && code && code !== LEG_FED && code !== LEG_STATES ? enfStateRead(code) : null;
+        const none = k.kind === 'order' && code && code !== LEG_FED && code !== LEG_STATES ? (st ? `None about AI: its governor's ${escapeHTML(enfReadWhat(st))} were read.` : 'Not read yet.') : `None listed${code ? ` for ${escapeHTML(enfPlaceWords(code, k))}` : ''} yet.`;
         return `<div class="leg-block"><div class="leg-label">${label}</div><p class="leg-muted">${none}</p></div>`;
       }
-      // (every executive order listed is the President's, so the whole country's count of them does not say "federal and in the states")
-      return `<div class="leg-block"><div class="leg-label">${label}</div><p>${legNum(here.length)} ${here.length === 1 ? k.one : k.many}${code || k.kind === 'order' ? '' : ', federal and in the states'}.</p>` +
+      // (while every executive order listed is the President's, the whole country's count of them does not say "federal and in the states": it does once a governor's is in the list)
+      return `<div class="leg-block"><div class="leg-label">${label}</div><p>${legNum(here.length)} ${here.length === 1 ? k.one : k.many}${code || (k.kind === 'order' && !here.some(a => enfPlaceOf(a) !== LEG_FED)) ? '' : ', federal and in the states'}.</p>` +
         (code ? `<p class="leg-more"><button type="button" class="leg-more-link" data-more="${escapeHTML(code)}" data-kind="${k.kind}">See more details below</button></p>` : '') + '</div>';
     }).join('');
   }
@@ -4936,11 +4953,13 @@
     const f = enfFilt(), sig = [activeView, legView.pinned || '', f.q, [...f.topics].sort().join('|'), legView.sort].join('\x01');
     if (sig !== enfSig) { enfSig = sig; Object.keys(enfView.pages).forEach(k => { enfView.pages[k] = 1; }); }
   }
+  // A state whose governor's orders are not read yet has no count in its list's title: "0 executive orders" would say that none was issued, which no one has checked. (A state that was read, with none about AI, has a count of 0, and says so.)
+  const enfUnread = k => k.kind === 'order' && !!legView.pinned && legView.pinned !== LEG_FED && legView.pinned !== LEG_STATES && !enfStateRead(legView.pinned);
   function enfSection(k, rows, emptyText, scope) {
     const pages = Math.max(1, Math.ceil(rows.length / LEG_PAGE_SIZE)), page = enfView.pages[k.kind] = Math.min(Math.max(1, enfView.pages[k.kind] || 1), pages);
     const shown = rows.slice((page - 1) * LEG_PAGE_SIZE, page * LEG_PAGE_SIZE);
-    return `<section class="leg-section" data-kind="${k.kind}"><h3 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${legNum(rows.length)} ${rows.length === 1 ? k.one : k.many}</span></h3>` +
-      `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(k.cols || ['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(enfRow), emptyText, 'leg-table--enf')}</div><p class="leg-source">${escapeHTML(enfNote(k))}</p><nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
+    return `<section class="leg-section" data-kind="${k.kind}"><h3 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${enfUnread(k) && !rows.length ? 'not read yet' : `${legNum(rows.length)} ${rows.length === 1 ? k.one : k.many}`}</span></h3>` +
+      `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(k.cols || ['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(enfRow), emptyText, 'leg-table--enf')}</div>${enfNote(k).map(t => `<p class="leg-source">${escapeHTML(t)}</p>`).join('')}<nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
   }
   // The pagers are drawn once the sections are in the document (renderPager writes into a <nav>); counts is each kind's number of rows in view.
   function enfPagers(kinds, counts) {
@@ -4958,13 +4977,15 @@
 
   /* One row of a list. The date is the order's, the action's or the ruling's; the outcome is plain text with the status and the date it was last checked beneath it (a case moves, so a status always says
      when it was looked at); the source is the agency's, the court's or the issuing office's own page, shown as its host, and is a link only when it is http or https. */
+  // A description longer than this is shown four lines deep and whole in a tooltip (a state's own one-line description of an order can run to a paragraph; Missouri's does), and the order's own page, in the Source column, has all of it.
+  const ENF_WHAT_LONG = 260;
   function enfRow(a) {
     const url = legSafeUrl(a.url), host = url ? url.replace(/^https?:\/\/(www\.)?/i, '').split('/')[0] : '';
     const topics = enfUses(a).map(id => escapeHTML(legTopicLabel(id)));
     const status = [a.status ? escapeHTML(a.status) : '', a.asOf ? `checked ${escapeHTML(legDateLong(a.asOf) || a.asOf)}` : ''].filter(Boolean).join(', ');
     const outcome = a.outcome ? escapeHTML(a.outcome) + (status ? `<div class="leg-status-note">${status}</div>` : '') : (status || LEG_DASH);
     return `<tr data-id="${escapeHTML(a.id)}"><td>${escapeHTML(legDateLong(a.date) || a.date || '')}</td><td>${escapeHTML(a.body || '')}</td>` +
-      `<td class="leg-col-matter"><div class="enf-title">${escapeHTML(a.title || a.id)}</div>${a.what ? `<div>${escapeHTML(a.what)}</div>` : ''}${topics.length ? `<div class="leg-status-note">Topics: ${topics.join(', ')}</div>` : ''}</td>` +
+      `<td class="leg-col-matter"><div class="enf-title">${escapeHTML(a.title || a.id)}</div>${a.what ? (String(a.what).length > ENF_WHAT_LONG ? `<div class="enf-what-long" title="${escapeHTML(a.what)}">${escapeHTML(a.what)}</div>` : `<div>${escapeHTML(a.what)}</div>`) : ''}${topics.length ? `<div class="leg-status-note">Topics: ${topics.join(', ')}</div>` : ''}</td>` +
       `<td>${outcome}</td><td>${url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(host)}</a>` : LEG_DASH}</td></tr>`;
   }
 
@@ -4973,8 +4994,12 @@
   function enfEmpty(k, inPlace) {
     const place = legView.pinned, where = place ? ` in ${escapeHTML(enfPlaceWords(place, k))}` : '', f = enfFilt();
     if ((legWords(f.q).length || f.topics.size) && inPlace > 0) return `No ${k.many}${where} match the search and filters chosen.`;
-    // (every executive order is the President's: a state is empty here for want of a source, not because no governor has issued one, and the list says so)
-    if (k.kind === 'order' && place && place !== LEG_FED) return 'Only the President\'s orders are listed: no single official source lists governors\' orders.';
+    // (a state with none is empty for one of two reasons the list tells apart: its governor's orders were read and none is about AI, or they have not been read, so no one knows)
+    if (k.kind === 'order' && place && place !== LEG_FED) {
+      const st = place === LEG_STATES ? null : enfStateRead(place);
+      if (place === LEG_STATES ? !enfStates().length : !st) return ENF_NOT_READ;
+      if (st) return `None listed for ${escapeHTML(enfPlaceWords(place, k))}: its governor's ${escapeHTML(enfReadWhat(st))} were read from ${escapeHTML(st.source)} and none is about AI.`;
+    }
     return place ? `None listed for ${escapeHTML(enfPlaceWords(place, k))} yet.` : 'None listed yet.';
   }
 
@@ -5346,10 +5371,12 @@
   function legRenderMapSource() {
     const el = document.getElementById('legMapSource');
     if (!el) return;
-    // Each section cites what it holds: Legislation the two bill feeds, All those, the Federal Register's orders and our own list, Executive orders the Federal Register alone, Enforcement and Cases our own list alone.
+    // Each section cites what it holds: Legislation the two bill feeds, All those, the orders' sources and our own list, Executive orders the Federal Register and, once any state is read (data/executive-orders.js), the states' own pages, Enforcement and Cases our own list alone.
     const ownList = 'Key cases and enforcement actions are our own list, each entry written from the agency\'s or court\'s own page, which it links to.';
-    const ownOrders = 'Executive orders are read from the Federal Register every day, and each links to its own entry there.';
-    if (activeView === 'orders') { el.textContent = 'Source: the Federal Register, read every day; each order links to its own entry there.'; return; }
+    const states = enfStates().length > 0;
+    const ownOrders = states ? 'Executive orders are read every day: the President\'s from the Federal Register and a governor\'s from the state\'s own pages (the note under the list says which states), and each links to its own entry there.'
+                             : 'Executive orders are read from the Federal Register every day, and each links to its own entry there.';
+    if (activeView === 'orders') { el.textContent = states ? 'Source: the Federal Register for the President\'s orders, and each state\'s own pages for a governor\'s, read every day; each order links to its own entry there.' : 'Source: the Federal Register, read every day; each order links to its own entry there.'; return; }
     if (!legBillControls()) { el.textContent = 'Source: ' + ownList.replace(/^Key cases and enforcement actions are our own list/, 'our own list').replace(/\.$/, '') + '.'; return; }
     const all = activeView === 'all', feeds = legGet.feeds() || {}, src = {};
     Object.keys(feeds).forEach(k => { src['bills:' + k] = feeds[k]; });
@@ -5484,14 +5511,18 @@
         // One state pinned: only it is shaded, so the legend is the one line about it, in its own shade, and not a count of the states in each step (the others are plain, and "No bills 50" would say what is not so). A territory has no
         // shape, so it is counted apart, as every territory's rows are. The federal rows and the other places are not in view.
         const n = legPlaceCount(solo, lists, all), where = escapeHTML(legName(solo));
-        items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : 'no ' + many}</span></span>`]
-                               : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">no ${many}</span></span>`];
+        // (on Executive orders a state with none is "none about AI" where its governor's orders were read and "not read yet" where they were not: "no orders" would say no one issued one, which no one has checked)
+        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? 'none about AI' : 'not read yet') : 'no ' + many;
+        items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : noneHere}</span></span>`]
+                               : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">${noneHere}</span></span>`];
       } else {
         // What is not on the map is counted apart, and only when it is in view: the federal rows are not while All states is pinned, nor the territories' while Federal is.
         const nFed = level === 'state' ? 0 : lists ? data.fed : all ? legFederalCount() + data.fed : legFederalCount(), nTerr = level === 'federal' ? 0 : lists ? data.terr : all ? legTerritoryCount() + data.terr : legTerritoryCount();
         const range = r => r[0] === r[1] ? `${legNum(r[0])} ${r[0] === 1 ? one : many}` : `${legNum(r[0])} to ${legNum(r[1])} ${many}`;
         // With only the federal rows in view no state is in it, so there is no "No bills" step to count states under: the one line is how many federal rows there are, which sit on no state.
-        items = [lv[0] && level !== 'federal' ? item('', `No ${many}`, lv[0]) : ''].concat([1, 2, 3].filter(L => steps.ranges[L - 1]).map(L => item('b' + L, range(steps.ranges[L - 1]), lv[L])),
+        // (the plain states on Executive orders are the ones read with none about AI and the ones not read: the legend says both, or, with no state read at all, that they are not read)
+        const noStep = lists && data.k.kind === 'order' ? (enfStates().length ? 'None about AI, or not read yet' : 'Not read yet') : `No ${many}`;
+        items = [lv[0] && level !== 'federal' ? item('', noStep, lv[0]) : ''].concat([1, 2, 3].filter(L => steps.ranges[L - 1]).map(L => item('b' + L, range(steps.ranges[L - 1]), lv[L])),
                  [level === 'state' ? '' : note(`Federal ${many}, not on the map`, nFed), nTerr ? note(`Territory ${many}, not on the map`, nTerr) : '']).filter(Boolean);
       }
       if (all) items.push('<span class="leg-legend-item">Items are the bills, executive orders, key cases and enforcement actions, counted together</span>');   // the one place they are added, said where it is done
