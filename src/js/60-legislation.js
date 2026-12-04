@@ -270,10 +270,12 @@
   function legRenderMapSource() {
     const el = document.getElementById('legMapSource');
     if (!el) return;
-    // Each section cites what it holds: Legislation the two bill feeds, All those, the Federal Register's orders and our own list, Executive orders the Federal Register alone, Enforcement and Cases our own list alone.
+    // Each section cites what it holds: Legislation the two bill feeds, All those, the orders' sources and our own list, Executive orders the Federal Register and, once any state is read (data/executive-orders.js), the states' own pages, Enforcement and Cases our own list alone.
     const ownList = 'Key cases and enforcement actions are our own list, each entry written from the agency\'s or court\'s own page, which it links to.';
-    const ownOrders = 'Executive orders are read from the Federal Register every day, and each links to its own entry there.';
-    if (activeView === 'orders') { el.textContent = 'Source: the Federal Register, read every day; each order links to its own entry there.'; return; }
+    const states = enfStates().length > 0;
+    const ownOrders = states ? 'Executive orders are read every day: the President\'s from the Federal Register and a governor\'s from the state\'s own pages (the note under the list says which states), and each links to its own entry there.'
+                             : 'Executive orders are read from the Federal Register every day, and each links to its own entry there.';
+    if (activeView === 'orders') { el.textContent = states ? 'Source: the Federal Register for the President\'s orders, and each state\'s own pages for a governor\'s, read every day; each order links to its own entry there.' : 'Source: the Federal Register, read every day; each order links to its own entry there.'; return; }
     if (!legBillControls()) { el.textContent = 'Source: ' + ownList.replace(/^Key cases and enforcement actions are our own list/, 'our own list').replace(/\.$/, '') + '.'; return; }
     const all = activeView === 'all', feeds = legGet.feeds() || {}, src = {};
     Object.keys(feeds).forEach(k => { src['bills:' + k] = feeds[k]; });
@@ -408,14 +410,18 @@
         // One state pinned: only it is shaded, so the legend is the one line about it, in its own shade, and not a count of the states in each step (the others are plain, and "No bills 50" would say what is not so). A territory has no
         // shape, so it is counted apart, as every territory's rows are. The federal rows and the other places are not in view.
         const n = legPlaceCount(solo, lists, all), where = escapeHTML(legName(solo));
-        items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : 'no ' + many}</span></span>`]
-                               : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">no ${many}</span></span>`];
+        // (on Executive orders a state with none is "none about AI" where its governor's orders were read and "not read yet" where they were not: "no orders" would say no one issued one, which no one has checked)
+        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? 'none about AI' : 'not read yet') : 'no ' + many;
+        items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : noneHere}</span></span>`]
+                               : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">${noneHere}</span></span>`];
       } else {
         // What is not on the map is counted apart, and only when it is in view: the federal rows are not while All states is pinned, nor the territories' while Federal is.
         const nFed = level === 'state' ? 0 : lists ? data.fed : all ? legFederalCount() + data.fed : legFederalCount(), nTerr = level === 'federal' ? 0 : lists ? data.terr : all ? legTerritoryCount() + data.terr : legTerritoryCount();
         const range = r => r[0] === r[1] ? `${legNum(r[0])} ${r[0] === 1 ? one : many}` : `${legNum(r[0])} to ${legNum(r[1])} ${many}`;
         // With only the federal rows in view no state is in it, so there is no "No bills" step to count states under: the one line is how many federal rows there are, which sit on no state.
-        items = [lv[0] && level !== 'federal' ? item('', `No ${many}`, lv[0]) : ''].concat([1, 2, 3].filter(L => steps.ranges[L - 1]).map(L => item('b' + L, range(steps.ranges[L - 1]), lv[L])),
+        // (the plain states on Executive orders are the ones read with none about AI and the ones not read: the legend says both, or, with no state read at all, that they are not read)
+        const noStep = lists && data.k.kind === 'order' ? (enfStates().length ? 'None about AI, or not read yet' : 'Not read yet') : `No ${many}`;
+        items = [lv[0] && level !== 'federal' ? item('', noStep, lv[0]) : ''].concat([1, 2, 3].filter(L => steps.ranges[L - 1]).map(L => item('b' + L, range(steps.ranges[L - 1]), lv[L])),
                  [level === 'state' ? '' : note(`Federal ${many}, not on the map`, nFed), nTerr ? note(`Territory ${many}, not on the map`, nTerr) : '']).filter(Boolean);
       }
       if (all) items.push('<span class="leg-legend-item">Items are the bills, executive orders, key cases and enforcement actions, counted together</span>');   // the one place they are added, said where it is done
