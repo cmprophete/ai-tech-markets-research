@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
-"""state_orders.py -- the governors' executive orders about AI, read from four states' own pages. A library for tools/orders.py (which owns data/executive-orders.js and runs this); it has no
+"""state_orders.py -- the governors' executive orders about AI, read from each state's own pages. A library for tools/orders.py (which owns data/executive-orders.js and runs this); it has no
 command line of its own, and its tests run with `python3 tools/orders.py selftest`.
 
 WHY STATE BY STATE. No official source lists the governors' orders the way the Federal Register lists the President's (the owner, 2026-12-04, after a sketch on real data: "yes and california
-as well"). So each state is read from its own pages, by a reader of its own, and the four are the ones asked for: Illinois, Missouri, New York and California. Every other state is "not read
-yet", and the page says so (EXECUTIVE_ORDERS_READ.states names the states that are read). A state is added by writing another reader here, not by editing a list by hand.
+as well"). So each state is read from its own pages, by a reader of its own. Four were asked for first (Illinois, Missouri, New York, California: below, in this file), then, after a survey of the
+other 46 states' pages ("Build the 16", the owner, 2026-12-04), fifteen more: Alabama, Alaska, Arizona, Arkansas, Louisiana, Maine, Maryland, Michigan, New Jersey, North Carolina, Utah,
+Vermont, Virginia, Washington and Wisconsin (tools/state_readers.py, which registers them here with `register`; their tests are tools/state_readers_tests.py). The sixteenth, Pennsylvania, is not
+built: its orders are PDFs, listed by a search page that a script draws from a search service's own API, so nothing about them (title, number, date) can be read without reading PDFs or asking that
+API (docs/legislation-sources.md). Every other state is "not read yet", and the page says so (EXECUTIVE_ORDERS_READ.states names the states that are read). A state is added by writing another
+reader, not by editing a list by hand.
 
 THE SAME RULE AS THE PRESIDENT'S AND THE BILLS' (tools/orders.py: names_ai_in_title, count_mentions, is_listed, which this file is handed and never redefines): an order is LISTED when its title
 names AI, or its text names it at least THRESHOLD times. The title is the state's own where it has one (Illinois, New York), Missouri's Secretary of State's one-line description of the order
-(Missouri's orders have no title), and for California the headline of the Governor's press release. An order is judged once, when it is first read, as the President's are; a `build --full`
+(Missouri's orders have no title), for California the headline of the Governor's press release, and for the fifteen later states what each reader's docstring says (Alaska's orders have only a
+number, so only their text counts; New Jersey's list gives a one-line description, which stands in for a title). An order is judged once, when it is first read, as the President's are; a `build --full`
 judges them all again.
 
-THE FOUR SOURCES, and what each does not give:
+JUDGED BY TEXT, BY TITLE, OR BOTH (`judged`, in each state's record). Where an order's own page carries its text, the rule runs on the title and the text. Where the order is only a PDF (Alabama,
+Louisiana, Maryland, New Jersey, Utah, Vermont, Washington, Wisconsin) this standard-library tool cannot count its mentions reliably (a PDF's text comes out garbled or doubled, and a scan has none), so
+the rule runs on the TITLE alone: the order is listed when its title names AI, `mentions` is null (unknown, never 0) and the row's `what` ends with TITLE_ONLY, saying so. An order whose title does not name AI
+but whose PDF names it ten times is therefore NOT listed for those states: that is the price of not reading PDFs, and the page says which states are judged that way. A state with both kinds (Arizona,
+Maine, North Carolina, Virginia) is judged by text where the order has a page of text and by title where it has only a PDF.
+
+THE FOUR FIRST SOURCES, and what each does not give:
   Illinois     the Governor's list at illinois.gov (one page, every year's orders) and each order's own page. The list names an order "Executive Order 2026-08" or, in the first years, "Executive
                Order Number 8" with the year only in its links, and it can link other orders' pages too (a COVID order names the ones it changes), so the order's own page is the link that
                carries its own number. The order's title, date and the day it was filed come from its page. The state publishes no status. Four orders of 2019 and 2020 (2019-12, 2019-13,
@@ -35,6 +46,11 @@ in the state's record: an order after it is new. Two checks guard that: the list
 `latest` must still be the number the last read counted (an order that came in out of sequence); in the second case every order is read again. California is read in full each day, because its
 list already carries the text.
 
+POLITENESS. Before the first request to a state's host its robots.txt is read (Fetcher): a page it asks not to be read is not read (Problem: that state fails closed), a Crawl-delay it asks for is waited out
+(up to MAX_DELAY seconds, Arizona asks for ten), a robots.txt that is not there (any 4xx but 429) puts no limit on anything, and one that cannot be read at all stops that state until it can be (RFC 9309). The client
+says what it is ("executive-orders-sync/1.0 (public data client)"), sends no cookie and runs no script; a state that answers it with a bot challenge or a 403 is not read, and nothing is done to get round
+that. No PDF is ever read.
+
 IT FAILS CLOSED, one state at a time. A state whose list or order page is not what this expects (a page that is not there, markup that has changed, a date that is not a date, an order whose
 text cannot be found) raises Problem, and tools/orders.py keeps that state's last good read and reports the failure; the President's orders and the other states are written all the same.
 """
@@ -46,13 +62,16 @@ import os
 import re
 import time
 import urllib.parse
+import urllib.robotparser
 
-ORDER = ['CA', 'IL', 'MO', 'NY']        # by the state's name: the order of EXECUTIVE_ORDERS_READ.states and of the state rows in the file
+ORDER = ['CA', 'IL', 'MO', 'NY']        # by the state's name: the order of EXECUTIVE_ORDERS_READ.states and of the state rows in the file; `register` adds the other states' codes and sorts it
 FROM = '2019-01-01'                      # the same first day as the President's orders
 NO_REVOCATION = 'No revocation recorded'
 NO_STATUS = 'Status not published by the state'
 ISO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
-STATE_KEYS = ['code', 'name', 'source', 'how', 'unit', 'from', 'latest', 'orders']
+STATE_KEYS = ['code', 'name', 'source', 'how', 'judged', 'unit', 'from', 'latest', 'orders']
+JUDGED = ('text', 'title', 'both')      # what the rule ran on: each order's text, its title alone, or the text where there is one and the title where the order is only a PDF
+TITLE_ONLY = 'Judged by its title alone: the order itself is a PDF, which this site does not read.'   # the end of the `what` of a row whose `mentions` is null
 ROW_KEYS = ['id', 'kind', 'level', 'state', 'body', 'date', 'title', 'what', 'outcome', 'url', 'inTitle', 'mentions']
 MONTHS = {m: i for i, m in enumerate(['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'], 1)}
 LONG_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -66,20 +85,61 @@ class Problem(Exception):
 # ───────────────────────────── what a reader may ask the network for ─────────────────────────────
 class Fetcher:
     """`get(url)` is the caller's polite client (it waits out a 429 and gives up on anything else). A list is always read fresh; an order's own page is kept in `cache` (a folder) when there is one,
-    so a second full read on the same machine reads nothing again. A pause of `pause` seconds follows every request that used the network."""
+    so a second full read on the same machine reads nothing again. A pause of `pause` seconds follows every request that used the network, or the Crawl-delay the host's robots.txt asks for when that
+    is longer (at most MAX_DELAY seconds). Before its first request to a host it reads that host's robots.txt, and a page the file asks not to be read is not read: Problem, so that state fails closed
+    like any other. A robots.txt that is not there (any 4xx but 429) puts no limit on anything; one that cannot be read at all stops the state until it can be (RFC 9309). `robots=False` is for the
+    tests that do not look at it."""
+    AGENT = 'executive-orders-sync'          # the name robots.txt files know this client by (tools/orders.py sends "executive-orders-sync/1.0")
+    MAX_DELAY = 20
 
-    def __init__(self, get, cache=None, sleep=time.sleep, pause=1.5):
-        self.get, self.cache, self.sleep, self.pause = get, cache, sleep, pause
+    def __init__(self, get, cache=None, sleep=time.sleep, pause=1.5, robots=True):
+        self.get, self.cache, self.sleep, self.pause, self.robots = get, cache, sleep, pause, robots
+        self.rules = {}                      # host -> its parsed robots.txt (None when it has none)
+        self.delay = {}                      # host -> the seconds to wait after each request to it, when its robots.txt asks for more than `pause`
+
+    def _rules_of(self, scheme, host):
+        if host in self.rules:
+            return self.rules[host]
+        url = f'{scheme}://{host}/robots.txt'
+        try:
+            raw = self.get(url)
+        except Exception as e:               # the caller's `get` raises its own kind of error, which this file does not import
+            if re.search(r'HTTP 4(?!29)\d\d', str(e)):
+                self.rules[host] = None
+                return None
+            raise Problem(f'{url} cannot be read ({str(e)[:100]}), so nothing is read from {host} until it can be')
+        self.sleep(self.pause)
+        rp = urllib.robotparser.RobotFileParser()
+        # Python's parser drops a group whose "User-agent" line is followed by an empty line, and does not know a byte-order mark: a file that has either would read as "everything allowed" while
+        # its "Disallow" lines go unseen (the Wisconsin Legislature's robots.txt has both). RFC 9309's grammar allows empty lines inside a group, so they go, and so does the mark, before it is parsed.
+        rp.parse([ln for ln in raw.decode('utf-8-sig', errors='replace').splitlines() if ln.strip()])
+        self.rules[host] = rp
+        wait = rp.crawl_delay(self.AGENT)
+        if wait:
+            self.delay[host] = min(self.MAX_DELAY, float(wait))
+        return rp
+
+    def allowed(self, url):
+        """Raises Problem when the host's robots.txt asks that this page not be read."""
+        if not self.robots:
+            return
+        p = urllib.parse.urlsplit(url)
+        rp = self._rules_of(p.scheme, p.netloc)
+        if rp is not None and not rp.can_fetch(self.AGENT, url):
+            raise Problem(f'{p.netloc}\'s robots.txt asks that {url} not be read, so it is not')
 
     def fresh(self, url):
+        self.allowed(url)
         body = self.get(url)
-        self.sleep(self.pause)
+        self.sleep(max(self.pause, self.delay.get(urllib.parse.urlsplit(url).netloc, 0)))
         return body.decode('utf-8', errors='replace')
 
     def fresh_or_none(self, url):
         """The page, or None when the state says it is not there (a list for a year with no order yet)."""
         try:
             return self.fresh(url)
+        except Problem:
+            raise
         except Exception as e:           # the caller's `get` raises its own kind of error, which this file does not import
             if 'HTTP 404' in str(e):
                 return None
@@ -181,8 +241,41 @@ def need(text, n, what):
     return text
 
 
+# ───────────────────────────── what a reader is ─────────────────────────────
+class Reader:
+    """What `read_state` and the file's own checks ask of a state's reader (`READERS[code]`). A reader keeps nothing between reads: it is handed a Fetcher and returns plain dicts ("stubs", one for each order).
+
+    Attributes (the class sets them):
+      code, name, source, unit   'AL', 'Alabama', 'governor.alabama.gov', 'orders' (California's unit is 'press releases')
+      how                        the sentence the page shows for this state, "read from ...": the file's check wants the record to carry it as written here
+      judged                     'text', 'title' or 'both': what the rule runs on (see the top of this file); 'title' readers never fetch an order's page, 'both' readers set s['text'] = None for an order that is only a PDF
+      numbered                   True when the record's `latest` carries the newest order's number (False only for California, whose releases do not always name one)
+      stateless                  True when the list alone is read every time and every order is judged again (nothing is kept between reads): the readers whose list already carries what the rule needs
+      label                      how a row's title starts: "Executive Order" (Alaska's are "Administrative Order")
+      has_status                 True only for a state whose own list says how an order ended (Missouri), so a row's `outcome` may be that note; every other state's reads NO_STATUS
+      url_re, id_re              (state_readers only; the four first states are in URLS and IDS below) the links a row may carry, and its ids ("eo-al-746") with the order's number as the one group
+    Methods (`fetch` is a Fetcher; `today` a date):
+      list(fetch, today)         every order the state lists, signed on or after FROM, once each, as stubs: dicts with at least `number` (the state's own, a str) and `date` (ISO), and whatever else the rest needs; raises Problem
+      key(s), key_of(number, date)  the order orders go in (a tuple that sorts oldest first): what `latest` in the record means; key_of rebuilds it from the record's number and date (not used when `stateless`)
+      row_id(s)                  the row's id, "eo-<code>-<number>"
+      read(s, fetch)             sets s['text'] to the order's text, or leaves it None when there is no text to read (an order that is only a PDF); the readers of `judged = 'title'` never fetch here
+      rule_title(s)              the title the rule is run on
+      row(s, in_title, mentions) the row (ROW_KEYS) for an order that is listed; `mentions` is None when the text was not read, and then `what` ends with TITLE_ONLY
+      refresh(row, s)            a row kept from an earlier read, with whatever the list says now (its status); returns the row
+      title_ok(row, m)           whether a row's title starts as this state's do; `m` is the match of id_re on the row's id
+    """
+    numbered, stateless, judged, label, has_status = True, False, 'text', 'Executive Order', False
+    url_re = id_re = None
+
+    def refresh(self, row, s):
+        return row
+
+    def title_ok(self, row, m):
+        return row['title'].startswith(f'{self.label} {m.group(1)}')
+
+
 # ───────────────────────────── Illinois ─────────────────────────────
-class Illinois:
+class Illinois(Reader):
     code, name, source, unit, numbered = 'IL', 'Illinois', 'illinois.gov', 'orders', True
     how = "read from the Governor's list of executive orders on illinois.gov, each order from its own page (four orders of 2019 and 2020 that the list gives only as a PDF are not read)"
     stateless = False
@@ -301,8 +394,9 @@ class Illinois:
 
 
 # ───────────────────────────── Missouri ─────────────────────────────
-class Missouri:
+class Missouri(Reader):
     code, name, source, unit, numbered = 'MO', 'Missouri', 'sos.mo.gov', 'orders', True
+    has_status = True                # the list notes an order that was terminated or rescinded
     how = "read from the Secretary of State's yearly lists of the Governor's executive orders, each order from its own page"
     stateless = False
 
@@ -386,7 +480,7 @@ class Missouri:
 
 
 # ───────────────────────────── New York ─────────────────────────────
-class NewYork:
+class NewYork(Reader):
     code, name, source, unit, numbered = 'NY', 'New York', 'governor.ny.gov', 'orders', True
     how = "read from the Governor's list of executive orders, each order from its own page"
     stateless = False
@@ -463,7 +557,7 @@ class NewYork:
 
 
 # ───────────────────────────── California ─────────────────────────────
-class California:
+class California(Reader):
     # `numbered` is False: a release names its order's number only some of the time (and it is not what the read goes by), so the record never carries one
     code, name, source, unit, numbered = 'CA', 'California', 'gov.ca.gov', 'press releases', False
     how = ("read through the Governor's press releases about executive orders, because he publishes no list of his orders and the orders themselves are PDFs, some of them scans: "
@@ -567,12 +661,20 @@ class California:
         return {'id': self.row_id(s), 'kind': 'order', 'level': 'state', 'state': 'CA', 'body': 'Governor of California', 'date': s['date'],
                 'title': (f'Executive Order {s["number"]}: ' if s['number'] else '') + s['title'], 'what': what, 'outcome': NO_STATUS, 'url': s['url'], 'inTitle': bool(in_title), 'mentions': int(mentions)}
 
-    def refresh(self, row, s):
-        return row
+    def title_ok(self, row, m):
+        return True                       # the headline of a press release, with the order's number in front only when the release names one
 
 
 READERS = {r.code: r for r in (California(), Illinois(), Missouri(), NewYork())}
 assert sorted(READERS) == ORDER
+
+
+def register(reader):
+    """Adds a reader to READERS (and its links and ids to URLS and IDS), and puts ORDER, the order of the states in the file, by the states' names. tools/state_readers.py calls this for each of its readers."""
+    assert reader.code not in READERS and reader.judged in JUDGED and reader.url_re and reader.id_re, reader.code
+    READERS[reader.code] = reader
+    URLS[reader.code], IDS[reader.code] = reader.url_re, reader.id_re
+    ORDER[:] = sorted(READERS, key=lambda c: READERS[c].name)
 
 
 # ───────────────────────────── one state's read ─────────────────────────────
@@ -583,7 +685,8 @@ def plan(reader, stubs, old, full):
     if old is None:
         return list(stubs), 'every order: this state has not been read before'
     if reader.stateless:
-        return list(stubs), 'every release: the list carries the text'
+        # California's list carries the text of every release; the other readers that keep nothing between reads (the list holds all they need, or a state's order pages are cheap to read again) say it the same short way
+        return list(stubs), ('every release: the list carries the text' if reader.code == 'CA' else f'every {reader.unit.rstrip("s")}: this state is read in full every day')
     latest = old['latest']
     lk = reader.key_of(latest['number'], latest['date'])
     seen = sum(1 for s in stubs if reader.key(s) <= lk)
@@ -601,11 +704,13 @@ def read_state(code, old_rec, old_rows, rule, get, cache=None, full=False, sleep
     if old_rec and len(stubs) < old_rec['orders']:
         raise Problem(f'{reader.name}: the list has {len(stubs)} {reader.unit}, fewer than the {old_rec["orders"]} the file says were read: not writing over it')
     todo, why = plan(reader, stubs, old_rec, full)
-    out(f'  {reader.name}: {len(stubs)} {reader.unit} listed; reading the text of {len(todo)} ({why})')
+    # a state whose orders are all PDFs has no text to read and no request to make here: the log says what is really done, so a short run is not a puzzle
+    out(f'  {reader.name}: {len(stubs)} {reader.unit} listed; {"judging the titles of" if reader.judged == "title" else "reading the text of"} {len(todo)} ({why})')
     counted = {}
     for i, s in enumerate(todo, 1):
         reader.read(s, fetch)
-        counted[reader.row_id(s)] = (rule.in_title(reader.rule_title(s)), rule.mentions(s['text']))
+        # an order whose text was not read (it is only a PDF) has no count: None, never 0, and the rule then goes by its title alone
+        counted[reader.row_id(s)] = (rule.in_title(reader.rule_title(s)), None if s.get('text') is None else rule.mentions(s['text']))
         if i % 25 == 0:
             out(f'    read {i} of {len(todo)}')
     kept = {r['id']: r for r in old_rows}
@@ -613,7 +718,7 @@ def read_state(code, old_rec, old_rows, rule, get, cache=None, full=False, sleep
     for s in stubs:
         rid = reader.row_id(s)
         if rid in counted:
-            if rule.listed(*counted[rid]):
+            if rule.listed(counted[rid][0], counted[rid][1] or 0):
                 rows.append(reader.row(s, *counted[rid]))
         elif rid in kept:
             rows.append(reader.refresh(dict(kept[rid]), s))
@@ -623,7 +728,7 @@ def read_state(code, old_rec, old_rows, rule, get, cache=None, full=False, sleep
     if not top_date:
         raise Problem(f'{reader.name}: the newest order in the list has no date')
     dated = [s['date'] for s in stubs if s.get('date')] + ([old_rec['from']] if old_rec and not full else [])
-    rec = {'code': code, 'name': reader.name, 'source': reader.source, 'how': reader.how, 'unit': reader.unit, 'from': min(dated),
+    rec = {'code': code, 'name': reader.name, 'source': reader.source, 'how': reader.how, 'judged': reader.judged, 'unit': reader.unit, 'from': min(dated),
            'latest': {'number': top['number'] if reader.numbered else None, 'date': top_date}, 'orders': len(stubs)}
     return rec, rows
 
@@ -647,7 +752,7 @@ def record_problems(rec, rule=None):
     reader = READERS.get(rec['code'])
     if not reader:
         return [f'{where}: this tool does not read a state with the code {rec["code"]!r}']
-    for k, v in (('name', reader.name), ('source', reader.source), ('how', reader.how), ('unit', reader.unit)):
+    for k, v in (('name', reader.name), ('source', reader.source), ('how', reader.how), ('judged', reader.judged), ('unit', reader.unit)):
         if rec[k] != v:
             bad.append(f'{where}: `{k}` is not what this tool writes ({v!r})')
     if not (isinstance(rec['from'], str) and ISO.match(rec['from'])):
@@ -685,20 +790,28 @@ def row_problems(row, rec, rule):
         bad.append(f'{where}: who signed it is not "Governor of {reader.name}"')
     if not (isinstance(row['title'], str) and row['title'].strip()):
         bad.append(f'{where}: the title is empty')
-    elif code != 'CA' and m and not row['title'].startswith(f'Executive Order {m.group(1)}'):
-        bad.append(f'{where}: the title does not start "Executive Order {m.group(1)}"')
+    elif m and not reader.title_ok(row, m):
+        bad.append(f'{where}: the title does not start the way {reader.name}\'s do ("{reader.label} {m.group(1)}")')
     if not (isinstance(row['what'], str) and row['what'].strip()):
         bad.append(f'{where}: `what` is empty')
     if not (isinstance(row['outcome'], str) and row['outcome'].strip()):
         bad.append(f'{where}: the status is empty')
-    elif code != 'MO' and row['outcome'] != NO_STATUS:
+    elif not reader.has_status and row['outcome'] != NO_STATUS:
         bad.append(f'{where}: {reader.name} publishes no status, so it reads "{NO_STATUS}"')
     if not (isinstance(row['url'], str) and URLS[code].match(row['url'])):
         bad.append(f'{where}: the link is not one of {reader.name}\'s order pages')
-    if not isinstance(row['inTitle'], bool) or isinstance(row['mentions'], bool) or not isinstance(row['mentions'], int) or row['mentions'] < 0:
-        bad.append(f'{where}: inTitle is not true or false, or mentions is not a count')
-    elif not rule.listed(row['inTitle'], row['mentions']):
-        bad.append(f'{where}: its title does not name AI and its text names it {row["mentions"]} times, under {rule.threshold}: it should not be listed')
+    m_ = row['mentions']
+    if not isinstance(row['inTitle'], bool) or isinstance(m_, bool) or not (m_ is None or (isinstance(m_, int) and m_ >= 0)):
+        bad.append(f'{where}: inTitle is not true or false, or mentions is not a count (or null, for an order whose text was not read)')
+    elif m_ is None:
+        if reader.judged == 'text' or not row['inTitle']:
+            bad.append(f'{where}: mentions is null, which only a title that names AI can be, in a state that is judged by title')
+        elif not (isinstance(row['what'], str) and row['what'].endswith(TITLE_ONLY)):
+            bad.append(f'{where}: the text was not read (mentions is null), so `what` must end "{TITLE_ONLY}"')
+    elif not rule.listed(row['inTitle'], m_):
+        bad.append(f'{where}: its title does not name AI and its text names it {m_} times, under {rule.threshold}: it should not be listed')
+    elif isinstance(row['what'], str) and row['what'].endswith(TITLE_ONLY):
+        bad.append(f'{where}: `what` says the order was judged by its title alone, but its text was counted')
     return bad
 
 
@@ -736,6 +849,11 @@ def states_problems(states, rows, rule):
     if [r['id'] for r in rows] != [r['id'] for r in flat]:
         bad.append('the state rows are not grouped by state in the order of EXECUTIVE_ORDERS_READ.states')
     return bad
+
+
+# The fifteen readers added on 2026-12-04 live in tools/state_readers.py, which registers them here. It is imported HERE, after everything it needs (Reader, Problem, the helpers, register, URLS, IDS) is
+# defined, and by no one else: it imports this module back, which Python allows while this one is still being read as long as it asks only for names that are already defined above this line.
+import state_readers  # noqa: E402,F401
 
 
 # ───────────────────────────── the tests: canned pages, no network ─────────────────────────────
@@ -824,13 +942,19 @@ def _ca_post(pid, when, title, body, cats, divi=False, sidebar='AI ' * 12):
 
 
 class _Site:
-    """A canned set of pages, `get`-shaped: url -> text (or an Exception to raise). Counts what was asked for."""
+    """A canned set of pages, `get`-shaped: url -> text (or an Exception to raise). Counts what was asked for. A host's robots.txt is a 404 (no rules) unless the pages hold one, and is counted in `robots`,
+    not in `hits`, so a test counts the pages a read asked for and not the courtesy before them."""
 
     def __init__(self, pages=None):
-        self.pages, self.hits = dict(pages or {}), []
+        self.pages, self.hits, self.robots = dict(pages or {}), [], []
 
     def __call__(self, url):
-        self.hits.append(url)
+        if url.endswith('/robots.txt'):
+            self.robots.append(url)
+            if url not in self.pages:
+                raise Exception(f'{url}: HTTP 404')
+        else:
+            self.hits.append(url)
         v = self.pages.get(url)
         if v is None:
             raise Exception(f'{url}: HTTP 404')
@@ -1142,7 +1266,80 @@ def selftest(rule):
     expect(any('outside' in p for p in states_problems(states, [dict(rows_all[0], date='2020-01-01')] + rows_all[1:], rule)), 'a row dated before the state\'s first read fails')
     expect(any('latest' in p for p in states_problems([dict(crec, latest={'number': 'N-1-26', 'date': '2026-09-18'})] + states[1:], rows_all, rule)), 'a California record with an order number as its latest fails (it has none)')
     expect(any('latest' in p for p in states_problems([crec] + [dict(rec2, latest={'number': None, 'date': '2026-05-01'})] + states[2:], rows_all, rule)), 'an Illinois record without an order number as its latest fails')
-    return len(results), [what for ok, what in results if not ok]
+    expect(all(r['judged'] == 'text' for r in states) and list(crec) == STATE_KEYS, 'the four first states are judged by text, and the record says so')
+    expect(any('judged' in p for p in states_problems([dict(crec, judged='title')] + states[1:], rows_all, rule)), 'a record that says it was judged some other way than the reader judges it fails')
+
+    # ---- what a host's robots.txt asks of the client: refuse, wait, and fail closed
+    def robots_site(txt=None, error=None):
+        pages = {'https://example.test/robots.txt': txt if error is None else Exception(error), 'https://example.test/list': 'the list', 'https://example.test/private/x': 'secret'}
+        return _Site({k: v for k, v in pages.items() if v is not None})
+    site = robots_site('User-agent: *\nDisallow: /private/\nCrawl-delay: 7\n')
+    naps = []
+    f = Fetcher(site, sleep=naps.append, pause=1.5)
+    expect(f.fresh('https://example.test/list') == 'the list' and f.fresh('https://example.test/list') == 'the list' and site.robots == ['https://example.test/robots.txt'], 'a host\'s robots.txt is read once, before the first page')
+    expect(naps == [1.5, 7.0, 7.0], 'and a Crawl-delay longer than the pause is what is waited after each page (the robots.txt itself is followed by the ordinary pause)')
+    raises(lambda: f.fresh('https://example.test/private/x'), 'robots.txt asks that', 'a page the robots.txt asks not to be read is not read')
+    expect(site.asked('private') == [], 'and is not even asked for')
+    slow = Fetcher(robots_site('User-agent: *\nCrawl-delay: 600\n'), sleep=naps.append)
+    slow.fresh('https://example.test/list')
+    expect(slow.delay == {'example.test': Fetcher.MAX_DELAY}, 'a Crawl-delay is waited out only up to MAX_DELAY seconds')
+    raises(lambda: Fetcher(robots_site('User-agent: executive-orders-sync\nDisallow: /\n'), sleep=naps.append).fresh('https://example.test/list'), 'robots.txt asks that', 'a robots.txt that closes the site to this client closes it')
+    raises(lambda: Fetcher(robots_site('User-agent: executive-orders-sync\nDisallow: /\n'), sleep=naps.append).fresh_or_none('https://example.test/list'), 'robots.txt asks that', 'a robots.txt that closes the site to this client closes it, and fresh_or_none does not take that for a missing page')
+    expect(Fetcher(robots_site(error='https://example.test/robots.txt: HTTP 403'), sleep=naps.append).fresh('https://example.test/list') == 'the list', 'a robots.txt that answers 403 puts no limit on the site (RFC 9309: unavailable)')
+    expect(Fetcher(robots_site(None), sleep=naps.append).fresh('https://example.test/list') == 'the list', 'a robots.txt that is not there puts no limit on the site')
+    raises(lambda: Fetcher(robots_site(error='gave up after 6 tries (HTTP 503)'), sleep=naps.append).fresh('https://example.test/list'), 'cannot be read', 'a robots.txt that cannot be read at all stops the state until it can be')
+    raises(lambda: Fetcher(robots_site(error='https://example.test/robots.txt: HTTP 429'), sleep=naps.append).fresh('https://example.test/list'), 'cannot be read', 'a robots.txt that keeps saying 429 is not a missing one')
+    expect(Fetcher(robots_site('User-agent: *\nDisallow: /\n'), sleep=naps.append, robots=False).fresh('https://example.test/list') == 'the list', 'robots=False is for the tests that do not look at it')
+    quirky = robots_site('﻿# a byte-order mark first, and an empty line after the User-agent line\nUser-agent: *\n\nDisallow: /private/\n\nUser-agent: other-bot\nDisallow: /list\n')
+    raises(lambda: Fetcher(quirky, sleep=naps.append).fresh('https://example.test/private/x'), 'robots.txt asks that', 'a robots.txt with a byte-order mark and an empty line after its User-agent line still closes what it says (Python\'s parser alone would read it as open)')
+    expect(Fetcher(quirky, sleep=naps.append).fresh('https://example.test/list') == 'the list' and quirky.asked('private') == [], 'and leaves open what it does not, and another bot\'s group does not bind this client')
+
+    # ---- a state judged by title: no count, said so, and the checks know
+    class Fake(Reader):
+        code, name, source, unit, judged = 'ZZ', 'Zedland', 'governor.zedland.test', 'orders', 'title'
+        how, stateless = 'read from a canned list; the orders are PDFs, so each is judged by its title alone', True
+        url_re, id_re = re.compile(r'^https://governor\.zedland\.test/\S+\.pdf$'), re.compile(r'^eo-zz-(\d+)$')
+
+        def list(self, fetch, today):
+            return [{'number': '2', 'date': '2026-02-02', 'title': 'Responsible Use of Artificial Intelligence', 'url': 'https://governor.zedland.test/eo2.pdf'},
+                    {'number': '1', 'date': '2026-01-05', 'title': 'Snow Emergency', 'url': 'https://governor.zedland.test/eo1.pdf'}]
+
+        def key(self, s):
+            return (s['date'], int(s['number']))
+
+        def row_id(self, s):
+            return f'eo-zz-{s["number"]}'
+
+        def read(self, s, fetch):
+            s['text'] = None
+
+        def rule_title(self, s):
+            return s['title']
+
+        def row(self, s, in_title, mentions):
+            return {'id': self.row_id(s), 'kind': 'order', 'level': 'state', 'state': 'ZZ', 'body': 'Governor of Zedland', 'date': s['date'], 'title': f'Executive Order {s["number"]}: {s["title"]}',
+                    'what': ('On the Governor\'s list. ' + TITLE_ONLY) if mentions is None else 'On the Governor\'s list.', 'outcome': NO_STATUS, 'url': s['url'], 'inTitle': bool(in_title), 'mentions': mentions}
+    saved = (dict(READERS), dict(URLS), dict(IDS), list(ORDER))
+    try:
+        register(Fake())
+        expect(ORDER == sorted(ORDER, key=lambda c: READERS[c].name) and 'ZZ' in ORDER and ORDER[-1] == 'ZZ', 'a registered reader is in ORDER, which stays by the states\' names')
+        zrec, zrows = read_state('ZZ', None, [], rule, _Site(), sleep=nap, pause=0, out=lambda s: None, today=today)
+        expect([r['id'] for r in zrows] == ['eo-zz-2'] and zrows[0]['mentions'] is None and zrows[0]['inTitle'] is True and zrows[0]['what'].endswith(TITLE_ONLY), 'a title that names AI lists the order with no count, and the row says it was judged by title alone')
+        expect(zrec['judged'] == 'title' and zrec['orders'] == 2 and zrec['latest'] == {'number': '2', 'date': '2026-02-02'} and zrec['from'] == '2026-01-05', 'the record says how the state was judged, and counts every order, listed or not')
+        expect(states_problems([zrec], zrows, rule) == [], 'a state judged by title, with a row with no count, passes the checks')
+        expect(any('null' in p for p in states_problems([zrec], [dict(zrows[0], inTitle=False)], rule)), 'a row with no count whose title does not name AI fails: it would not be listed')
+        expect(any('must end' in p for p in states_problems([zrec], [dict(zrows[0], what='On the Governor\'s list.')], rule)), 'a row with no count that does not say so fails')
+        expect(any('title alone' in p for p in states_problems([zrec], [dict(zrows[0], mentions=12)], rule)), 'a row that says it was judged by title alone but has a count fails')
+        expect(any('null' in p for p in states_problems([dict(crec)], [dict(crows[0], mentions=None, what='x ' + TITLE_ONLY)], rule)), 'a state judged by text has no row with a null count')
+        expect(any('link' in p for p in states_problems([zrec], [dict(zrows[0], url='https://example.org/eo2.pdf')], rule)), 'a link that is not the state\'s own fails, for a registered reader as for the first four')
+        expect(any('descending' in p or 'order' in p for p in states_problems([zrec, crec], zrows + crows, rule)), 'states out of the order of their names fail, a registered reader included')
+    finally:
+        READERS.clear(); READERS.update(saved[0]); URLS.clear(); URLS.update(saved[1]); IDS.clear(); IDS.update(saved[2]); ORDER[:] = saved[3]
+
+    # ---- the fifteen readers added later, each against its own canned pages (tools/state_readers_tests.py)
+    import state_readers_tests
+    n_more, bad_more = state_readers_tests.selftest(rule)
+    return len(results) + n_more, [what for ok, what in results if not ok] + bad_more
 
 
 def canned_world():
