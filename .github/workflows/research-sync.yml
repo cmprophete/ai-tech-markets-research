@@ -40,21 +40,27 @@ name: Sync research from Google Sheet
 # Only rows whose `status` is "approved" reach the site. A published tab is readable by anyone
 # with its link, rows under review and the `notes` column included.
 #
-# ── THE EXECUTIVE ORDERS (the Federal Register and four states' own pages: no Sheet tab, nothing to set up) ──
+# ── THE EXECUTIVE ORDERS (the Federal Register and the states' own pages: no Sheet tab, nothing to set up) ──
 # The executive orders about AI are not kept by hand and are not in the Sheet. A third step reads
 # the President's from the Federal Register's own public API and a governor's from each state's
-# own pages (Illinois, Missouri, New York and California), and is the only writer of
-# data/executive-orders.js (tools/orders.py and tools/state_orders.py; which orders count as about
-# AI, what "status" means and what each state's page gives are in docs/legislation-sources.md).
-# It needs no variable and no secret. It reads each source's list in a request or a few, then the
-# text only of the orders after the last one it kept, one request every second and a half, so on
-# a day with no new order it takes about a minute (the states' lists are paged). If the Federal
-# Register cannot be reached, or sends something the tool does not trust (an empty list, fewer
-# orders than it read before), the step fails, the file is left exactly as it was, and the run
-# ends red like the cases and enforcement step. A STATE is read on its own: when its site will
-# not answer, or sends a page the reader does not recognise (a state has changed its website),
-# that state keeps its last good read, the President's orders and the other states are written
-# all the same and pushed, and the run ends red naming the state.
+# own pages (nineteen states, each with a reader of its own), and is the only writer of
+# data/executive-orders.js (tools/orders.py, tools/state_orders.py and tools/state_readers.py;
+# which orders count as about AI, what "status" means and what each state's page gives are in
+# docs/legislation-sources.md). It needs no variable and no secret. It reads each source's list in
+# a request or a few (or, for a few states, a few dozen: Virginia's is about 210), then the text
+# only of the orders after the last one it kept, one request every second and a half (every ten
+# seconds where a state's robots.txt asks for that, Arizona and Utah), so a day with no new order
+# takes about twenty-five minutes (22 on a Mac, 2026-12-04, with no cache folder, as here). The
+# very first read of everything takes an hour or two (Michigan alone has 275 order pages and a
+# server that stalls a client now and then), which is why the first data file was written from a
+# scratch build and committed, and why the step below has a long time limit: a run that is killed
+# writes nothing, and would start from the same place the next day. If the Federal Register cannot
+# be reached, or sends something the tool does not trust (an empty list, fewer orders than it read
+# before), the step fails, the file is left exactly as it was, and the run ends red like the cases
+# and enforcement step. A STATE is read on its own: when its site will not answer, or sends a page
+# the reader does not recognise (a state has changed its website), that state keeps its last good
+# read, the President's orders and the other states are written all the same and pushed, and the
+# run ends red naming the state.
 #
 # ── WHEN IT FAILS ──
 # A failed run changes nothing on the site, so it can go unnoticed for days (it did, in
@@ -131,10 +137,10 @@ jobs:
             python3 tools/actions.py build --cases "$CASES_URL" --enforcement "$ENFORCEMENT_URL"
           } 2>&1 | tee "$RUNNER_TEMP/actions-sync.log"
 
-      - name: Read the executive orders from the Federal Register and four states, and rebuild
+      - name: Read the executive orders from the Federal Register and the states, and rebuild
         id: orders
         continue-on-error: true    # a source being down must not hold back the research, and a state being down must not hold back the rest of the orders
-        timeout-minutes: 60        # a day's read is a minute or two; a full re-read (the file deleted) takes up to forty minutes
+        timeout-minutes: 180       # a day's read is about twenty-five minutes; a full re-read (the file deleted) takes up to two hours, and a run that is killed writes nothing
         env:
           PYTHONUNBUFFERED: "1"
         run: |
@@ -238,7 +244,7 @@ jobs:
             fi
             echo
             if [ "$ORDERS_OUTCOME" = "failure" ] && [ "$ACTIONS_OUTCOME" != "failure" ] && [ "$BUILD_OUTCOME" != "failure" ]; then
-              echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says a site could not be reached, start the sync again later from the Actions tab (Run workflow); a state that is not reached keeps its last good read and the other sources are written. If it says a state's page was not what the reader expects (the state has changed its website), or that the Federal Register sent something the tool did not trust, the tool refused to write that part and the list on the site is unchanged for it: the reader in tools/state_orders.py needs a fix. The next run that succeeds closes this issue."
+              echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says a site could not be reached, start the sync again later from the Actions tab (Run workflow); a state that is not reached keeps its last good read and the other sources are written. If it says a state's page was not what the reader expects (the state has changed its website), or that the Federal Register sent something the tool did not trust, the tool refused to write that part and the list on the site is unchanged for it: the reader needs a fix (tools/state_orders.py holds California, Illinois, Missouri and New York, tools/state_readers.py the other fifteen). The next run that succeeds closes this issue."
             else
               echo "To fix it, correct the row the message names in the Google Sheet, then start the sync again from the Actions tab (Run workflow). The next run that succeeds closes this issue."
             fi
