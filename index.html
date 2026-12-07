@@ -4608,7 +4608,7 @@
     legislation:        { view: 'legislation' },
     enforcement:        { view: 'enforcement' },
     cases:              { view: 'cases' },
-    orders:             { view: 'orders' },   // the executive orders about AI, the President's and four governors': data/executive-orders.js, written every day from the Federal Register and the states' own pages (no Sheet tab)
+    orders:             { view: 'orders' },   // the executive orders about AI, the President's and the governors' of every state read: data/executive-orders.js, written every day from the Federal Register and the states' own pages (no Sheet tab)
   };
   // Reverse map, for currentRoute(). First key wins, so `papers` is the canonical name of the
   // cards view (the retired aliases after it never are).
@@ -4753,7 +4753,7 @@
   /* ── Executive orders, Enforcement and Cases ────────────────────────────────────────────────────────────────────
      Three of the five sections of the Government action tab (All and Legislation, the others, are 60-legislation.js). Executive orders lists what the President has ordered about AI, Enforcement what agencies and attorneys general have done about it, and Cases what courts
      have decided or are deciding. Enforcement and Cases are rows of LEGISLATION_ACTIONS (data/legislation-actions.js, which tools/actions.py generates from the `enforcement` and `cases` tabs of the Google Sheet and nobody edits by hand: the row format is at the top of that file, and the rules for filling a row in, which are strict, are in content/README.md). Executive orders are
-     EXECUTIVE_ORDERS (data/executive-orders.js, which tools/orders.py generates every day from the Federal Register and, for four states, from each state's own pages (tools/state_orders.py: California, Illinois, Missouri and New York, the owner's list of 2026-12-04), with no Sheet tab and nothing by hand: the owner, 2026-12-03, "it should be automatic and synced from the data sources"), and enfRows joins the two. They are ONE list
+     EXECUTIVE_ORDERS (data/executive-orders.js, which tools/orders.py generates every day from the Federal Register and, for each state that has a reader, from that state's own pages (tools/state_orders.py and tools/state_readers.py: the owner's lists of 2026-12-04, four states and then fifteen more), with no Sheet tab and nothing by hand: the owner, 2026-12-03, "it should be automatic and synced from the data sources"), and enfRows joins the two. They are ONE list
      drawn three times: the open view (orders, enforcement or cases, activeView) says which kind of row is listed, and the three share the list's area (#enforcementArea), the search and the topic chips and, with Legislation, the toolbar, the Show menu and the map (the Government action area, src/views/60-legislation.html). While the
      data has no row of the kind the section is the placeholder it was (the note in src/views/60-legislation.html, under the tab's one masthead); the first row of the kind turns its list on, so nothing about
      a section changes on the live site until its first row is in the data (a row approved in the Sheet, or the sync's first read of the Federal Register).
@@ -4761,7 +4761,7 @@
      One tab, five sections, one PLACE. The nav has one tab, Government action; a switch in the toolbar (src/views/60-legislation.html) moves between Legislation, Executive orders, Enforcement, Cases and All, and each section
      has an address of its own (#orders, #cases, #enforcement, #legislation). A jurisdiction is a filter here, not a home, so the place chosen in the Show menu or on the map is SHARED by every section (legView.pinned in
      60-legislation.js): pick Texas on one and it is still Texas on the others. "Federal" is a different body in each section, Congress on Legislation, the President on Executive orders and the federal agencies and courts on Enforcement and Cases (a kind's `fed`), and the menus say so. A
-     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed (an executive order is the President's, which is federal, or a governor's in one of the four states that are read, which carries its state; any other state is empty on Executive orders and says it is NOT READ YET, never that it has none: no one has checked, enfEmpty, enfCardBlock). The address carries the place (#enforcement/texas,
+     federal row has no state; a state attorney general's action or a state court's case carries its state's USPS code, and that is where it is listed (an executive order is the President's, which is federal, or a governor's in one of the states that are read, which carries its state; any other state is empty on Executive orders and says it is NOT READ YET, never that it has none: no one has checked, enfEmpty, enfCardBlock). The address carries the place (#enforcement/texas,
      #cases/federal, #cases/states for every state at once: the States button, 2026-11-24), so a link opens the section on it, and the map's card on Legislation (legPanel) counts the rows of the place it shows and links to each section that has some (enfCardBlock): the card is
      the one-screen summary of a place, and the sections are where its detail is.
 
@@ -4813,15 +4813,25 @@
   // What was read for a state, as the phrase "its governor's ___ were read": its orders, or (California, which publishes no list of them) the press releases that announce them.
   const enfReadWhat = s => s.unit === 'orders' ? 'orders' : `${s.unit} about orders`;
   const ENF_NOT_READ = 'Not read yet: no single official source lists governors\' orders, so each state is added from its own pages.';
-  // The note under a list, a paragraph at a time. The orders' ends with how far each source has been read (EXECUTIVE_ORDERS_READ in data/executive-orders.js): the dates a reader needs to trust that the list is current, and the states that have been read at all.
-  // A state that is not read the way the others are (California: through the Governor's press releases, because he publishes no list) says how, in the words the file's record of it carries.
+  /* How the rule was run on a state, from `judged` in its record (tools/state_orders.py): on each order's text ('text'), on its title alone because the orders are PDFs that the sync does not read ('title'), or on the text where
+     an order has a page of it and on the title where it is only a PDF ('both'). A record with no `judged` (a file written before the fifteen later states were added) is 'text', which is how the four it held were judged. */
+  const enfJudged = s => (s.judged === 'title' || s.judged === 'both') ? s.judged : 'text';
+  const ENF_JUDGED = [['text', "judged by each order's text"], ['title', 'judged by title alone, because the orders are PDFs'], ['both', 'judged by text where an order has a page and by title where it is only a PDF']];
+  const enfBrief = s => `${s.name} (${legNum(s.orders)} ${s.unit} since ${String(s.from).slice(0, 4)})`;
+  // The note under a list, a paragraph at a time. The orders' ends with the states that have been read, and how far (EXECUTIVE_ORDERS_READ in data/executive-orders.js). With twenty states the paragraph gives each one only its name, how many
+  // it read and since which year, grouped by how the rule was run on it; a state's own dates and how it was read are in the paragraph for the state chosen in the place menu (so a reader who wants them asks for that state, and a reader who does not is not
+  // given twenty states' dates). A state that is not read the way the others are (California: through the Governor's press releases, because he publishes no list) always says how, in the words the file's record of it carries.
   function enfNote(k) {
     const read = (typeof EXECUTIVE_ORDERS_READ !== 'undefined' && EXECUTIVE_ORDERS_READ && EXECUTIVE_ORDERS_READ.latest) || null, out = [];
     out.push(ENF_NOTES[k.kind] + (k.kind === 'order' && read ? ` Last order read: Executive Order ${read.number}, published ${legDateLong(read.published) || read.published}.` : ''));
     const states = k.kind === 'order' ? enfStates() : [];
     if (states.length) {
-      out.push(`States read so far: ${states.map(s => `${s.name} (${legNum(s.orders)} ${s.unit} read since ${legDateLong(s.from) || s.from}, the latest ${s.latest.number ? `Executive Order ${s.latest.number}, ` : ''}${legDateLong(s.latest.date) || s.latest.date})`).join('; ')}. Every other state is not read yet, so a place that shows none may still have orders we have not added.`);
-      states.filter(s => s.unit !== 'orders' && s.how).forEach(s => out.push(`${s.name}: ${s.how}.`));
+      const groups = ENF_JUDGED.map(([j, words]) => [words, states.filter(s => enfJudged(s) === j)]).filter(g => g[1].length);
+      out.push(`States read so far${groups.length > 1 ? ', each from its own pages. ' : ': '}${groups.length > 1 ? groups.map(([words, ss], i) => `${i ? words : words[0].toUpperCase() + words.slice(1)}: ${ss.map(enfBrief).join(', ')}`).join('; ') : groups[0][1].map(enfBrief).join(', ')}. Every other state is not read yet, so a place that shows none may still have orders we have not added.`);
+      if (groups.some(g => g[0] !== ENF_JUDGED[0][1])) out.push('An order that names AI only inside a PDF is not listed where the PDFs are not read: the rule cannot count what it cannot read, so for those states only a title that names AI lists an order.');
+      const pinned = legView.pinned && legView.pinned !== LEG_FED && legView.pinned !== LEG_STATES ? enfStateRead(legView.pinned) : null;
+      states.filter(s => s.unit !== 'orders' && s.how && s !== pinned).forEach(s => out.push(`${s.name}: ${s.how}.`));
+      if (pinned) out.push(`${pinned.name}: ${legNum(pinned.orders)} ${enfReadWhat(pinned)} read since ${legDateLong(pinned.from) || pinned.from}, the latest ${pinned.latest.number ? `No. ${pinned.latest.number}, ` : ''}${legDateLong(pinned.latest.date) || pinned.latest.date}; ${pinned.how}.`);
     }
     return out;
   }
@@ -4932,7 +4942,7 @@
       if (!here.length) {
         // (a state's card says whether its governor's orders were read, none of them about AI, or not read at all, which is not the same: see enfEmpty)
         const st = k.kind === 'order' && code && code !== LEG_FED && code !== LEG_STATES ? enfStateRead(code) : null;
-        const none = k.kind === 'order' && code && code !== LEG_FED && code !== LEG_STATES ? (st ? `None about AI: its governor's ${escapeHTML(enfReadWhat(st))} were read.` : 'Not read yet.') : `None listed${code ? ` for ${escapeHTML(enfPlaceWords(code, k))}` : ''} yet.`;
+        const none = k.kind === 'order' && code && code !== LEG_FED && code !== LEG_STATES ? (st ? (enfJudged(st) === 'title' ? `None with AI in the title: its governor's ${escapeHTML(enfReadWhat(st))} were read, and the orders themselves are PDFs.` : `None about AI: its governor's ${escapeHTML(enfReadWhat(st))} were read.`) : 'Not read yet.') : `None listed${code ? ` for ${escapeHTML(enfPlaceWords(code, k))}` : ''} yet.`;
         return `<div class="leg-block"><div class="leg-label">${label}</div><p class="leg-muted">${none}</p></div>`;
       }
       // (while every executive order listed is the President's, the whole country's count of them does not say "federal and in the states": it does once a governor's is in the list)
@@ -4998,7 +5008,7 @@
     if (k.kind === 'order' && place && place !== LEG_FED) {
       const st = place === LEG_STATES ? null : enfStateRead(place);
       if (place === LEG_STATES ? !enfStates().length : !st) return ENF_NOT_READ;
-      if (st) return `None listed for ${escapeHTML(enfPlaceWords(place, k))}: its governor's ${escapeHTML(enfReadWhat(st))} were read from ${escapeHTML(st.source)} and none is about AI.`;
+      if (st) return `None listed for ${escapeHTML(enfPlaceWords(place, k))}: its governor's ${escapeHTML(enfReadWhat(st))} were read from ${escapeHTML(st.source)} and ${enfJudged(st) === 'title' ? 'none has a title that names AI (the orders themselves are PDFs, which are not read)' : enfJudged(st) === 'both' ? 'none is about AI (judged by the text where an order has a page, and by the title where it is only a PDF)' : 'none is about AI'}.`;
     }
     return place ? `None listed for ${escapeHTML(enfPlaceWords(place, k))} yet.` : 'None listed yet.';
   }
@@ -5512,7 +5522,7 @@
         // shape, so it is counted apart, as every territory's rows are. The federal rows and the other places are not in view.
         const n = legPlaceCount(solo, lists, all), where = escapeHTML(legName(solo));
         // (on Executive orders a state with none is "none about AI" where its governor's orders were read and "not read yet" where they were not: "no orders" would say no one issued one, which no one has checked)
-        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? 'none about AI' : 'not read yet') : 'no ' + many;
+        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? (enfJudged(enfStateRead(solo)) === 'title' ? 'none with AI in the title' : 'none about AI') : 'not read yet') : 'no ' + many;
         items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : noneHere}</span></span>`]
                                : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">${noneHere}</span></span>`];
       } else {
