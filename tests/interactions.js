@@ -31,8 +31,8 @@ const noActions = html => {
   if (!html.includes(orders)) throw new Error('data/executive-orders.js no longer declares EXECUTIVE_ORDERS as an array literal: noActions cannot set the real orders aside');
   return html.replace(marker, 'const LEGISLATION_ACTIONS = []; const __REAL_ACTIONS = [').replace(orders, 'const EXECUTIVE_ORDERS = []; const __REAL_ORDERS = [');
 };
-/* Executive orders are the third kind of row (kind "order", added 2026-12-03) and have a file of their own: tools/orders.py writes data/executive-orders.js every day from the Federal Register and, for four states (2026-12-04), from each state's
-   own pages (tools/state_orders.py); there is no Sheet tab for them and nothing in it is entered by hand (the owner: "it should be automatic and synced from the data sources"). The real file has rows, so the checks that need the Executive orders section empty, or orders whose count and order do not move when the daily sync adds
+/* Executive orders are the third kind of row (kind "order", added 2026-12-03) and have a file of their own: tools/orders.py writes data/executive-orders.js every day from the Federal Register and, for each state that has a reader (2026-12-04), from that state's
+   own pages (tools/state_orders.py, tools/state_readers.py); there is no Sheet tab for them and nothing in it is entered by hand (the owner: "it should be automatic and synced from the data sources"). The real file has rows, so the checks that need the Executive orders section empty, or orders whose count and order do not move when the daily sync adds
    one, load the page with the real rows set aside (noActions) and put these in: invented ones, in the shape the Federal Register's rows have (made-up numbers, example.org links; no `asOf` and no `uses`, because an order's topics are worked out
    from its title), with two rows of the other kinds beside them (EO_OTHER). withRows loads the page with exactly the rows given in the array at load, each in the file its kind belongs to, and EO_READ as the record of how far the Federal Register was read. */
 const EO_READ = { source: 'Federal Register', from: '2019-01-01', latest: { number: 90003, published: '2026-03-04' }, orders: 40 };
@@ -559,7 +559,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const dashed = real.filter(a => /[\u2013\u2014]/.test([a.title, a.body, a.what, a.outcome, a.status].join(' '))).map(a => a.id);
   ok('no row uses an em-dash or an en-dash (the repo\'s style rule for page copy)', dashed.length === 0, dashed.join(', '));
 
-  // the guard on the real executive orders (data/executive-orders.js: written every day by tools/orders.py from the Federal Register and four states' own pages, with a record of how far each has been read); `tools/orders.py check` is the strict one, this is what the page needs
+  // the guard on the real executive orders (data/executive-orders.js: written every day by tools/orders.py from the Federal Register and the states' own pages, with a record of how far each has been read); `tools/orders.py check` is the strict one, this is what the page needs
   const realOrders = JSON.parse(w.eval('JSON.stringify(__REAL_ORDERS)')), realRead = JSON.parse(w.eval('JSON.stringify(EXECUTIVE_ORDERS_READ)')), isoDay = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '');
   const federalOrders = realOrders.filter(a => a.level === 'federal'), stateOrders = realOrders.filter(a => a.level === 'state'), stateRecs = realRead.states || [], stateName = code => JSON.parse(w.eval(`JSON.stringify((US_MAP.states['${code}'] || {}).name || null)`));
   const incompleteOrders = federalOrders.filter(a => !(/^eo-\d+$/.test(a.id) && a.kind === 'order' && a.level === 'federal' && !a.state && /^President \S/.test(a.body) && isoDay(a.date) && a.title.startsWith(`Executive Order ${a.id.slice(3)}: `) &&
@@ -568,12 +568,14 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
      federalOrders.length > 0 && incompleteOrders.length === 0 && new Set(realOrders.map(a => a.id)).size === realOrders.length, incompleteOrders.join(', '));
   ok('and the record of how far the Federal Register was read is whole: the source, the first day, the last order read (its number and the day it was published) and how many orders were read in all, no fewer than are listed',
      realRead.source === 'Federal Register' && isoDay(realRead.from) && !!realRead.latest && Number.isInteger(realRead.latest.number) && isoDay(realRead.latest.published) && Number.isInteger(realRead.orders) && realRead.orders >= federalOrders.length, JSON.stringify(realRead).slice(0, 300));
-  const incompleteStates = stateRecs.filter(r => !(['CA', 'IL', 'MO', 'NY'].includes(r.code) && r.name === stateName(r.code) && r.source && r.how && ['orders', 'press releases'].includes(r.unit) && isoDay(r.from) && !!r.latest && isoDay(r.latest.date) && r.latest.date >= r.from &&
-    (r.code === 'CA' ? r.latest.number === null : typeof r.latest.number === 'string' && r.latest.number) && Number.isInteger(r.orders) && r.orders >= stateOrders.filter(a => a.state === r.code).length)).map(r => r.code);
-  ok('and the record of each state read is whole too: its code and name, the site it is read from, how, what is counted (orders; California\'s are press releases), the first and the last day read, the last order\'s number (California has none), and how many were read in all, no fewer than are listed',
-     incompleteStates.length === 0 && new Set(stateRecs.map(r => r.code)).size === stateRecs.length && stateRecs.map(r => r.code).join() === stateRecs.map(r => r.code).sort().join(), incompleteStates.join(', ') || JSON.stringify(stateRecs.map(r => r.code)));
+  const incompleteStates = stateRecs.filter(r => !(!!stateName(r.code) && r.name === stateName(r.code) && r.source && r.how && ['text', 'title', 'both'].includes(r.judged) && ['orders', 'press releases'].includes(r.unit) && isoDay(r.from) && !!r.latest && isoDay(r.latest.date) && r.latest.date >= r.from &&
+    (['CA', 'AR', 'MD'].includes(r.code) ? r.latest.number === null : typeof r.latest.number === 'string' && r.latest.number) && Number.isInteger(r.orders) && r.orders >= stateOrders.filter(a => a.state === r.code).length)).map(r => r.code);
+  ok('and the record of each state read is whole too: its code and name, the site it is read from, how, what the rule was run on (each order\'s text, its title alone because the orders are PDFs, or both), what is counted (orders; California\'s are press releases), the first and the last day read, the last order\'s number (California, Arkansas and Maryland have none: some of their orders carry no number), and how many were read in all, no fewer than are listed; the states come in the order of their names, as the file writes them',
+     incompleteStates.length === 0 && new Set(stateRecs.map(r => r.code)).size === stateRecs.length && stateRecs.map(r => r.name).join() === stateRecs.map(r => r.name).sort().join(), incompleteStates.join(', ') || JSON.stringify(stateRecs.map(r => r.code)));
   const incompleteStateOrders = stateOrders.filter(a => { const rec = stateRecs.find(r => r.code === a.state); return !(rec && /^eo-[a-z]{2}-[\w.-]+$/.test(a.id) && a.id.startsWith('eo-' + a.state.toLowerCase() + '-') && a.kind === 'order' && a.body === `Governor of ${rec.name}` && isoDay(a.date) && a.date >= rec.from && a.date <= rec.latest.date &&
-    a.title && a.what && a.outcome && /^https:\/\//.test(a.url) && typeof a.inTitle === 'boolean' && Number.isInteger(a.mentions) && !a.uses && !a.asOf); }).map(a => a.id);
+    a.title && a.what && a.outcome && /^https:\/\//.test(a.url) && typeof a.inTitle === 'boolean' && !a.uses && !a.asOf &&
+    // a count is a number; null is for an order judged by its title alone (nothing was counted: never 0), only in a state whose rule was run on titles, and the row says so and was listed by its title
+    (Number.isInteger(a.mentions) || (a.mentions === null && a.inTitle === true && ['title', 'both'].includes(rec.judged) && a.what.includes('Judged by its title alone')))); }).map(a => a.id);
   ok('every governor\'s executive order in its file is complete, and is one of a state that was read: an id of its state and number, a level of state, "Governor of" and the state, a day inside the days read, a title, what the state says of it, its status, an https link to its page, and how it came to be listed',
      incompleteStateOrders.length === 0 && stateOrders.every(a => stateRecs.some(r => r.code === a.state)), incompleteStateOrders.join(', '));
   const dashedOrders = realOrders.filter(a => a.level === 'federal' || ['IL', 'CA'].includes(a.state)).filter(a => /[–—]/.test(a.what)).map(a => a.id);
@@ -815,7 +817,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
 /* ── Executive orders: a section of its own (the owner, 2026-12-03: "Own section"), read from the Federal Register (the owner, the same day: "it should be automatic and synced from the data sources") ──────────────────────
    An executive order is not an enforcement action or a case: a President signed it, it has a number, and a later order can revoke it. So it has a section of its own, second in the switch, with its own address (#orders,
    #orders/federal, #orders/texas), its own count and its own columns (Date, Signed by, Order, Status, Source), and it is never added to the others' counts. Its rows are not kept by hand and are not in the Sheet: tools/orders.py writes
-   data/executive-orders.js every day from the Federal Register and, since 2026-12-04, from four states' own pages. The real file has rows, so the first checks load the page with them set aside and put orders of our own in (EO_FIX: the President's,
+   data/executive-orders.js every day from the Federal Register and, since 2026-12-04, from the states' own pages. The real file has rows, so the first checks load the page with them set aside and put orders of our own in (EO_FIX: the President's,
    invented, in the shape the Federal Register's rows have, with example.org links, and no state read), and what they count does not move when the daily sync adds an order; the next block adds a governor's (EO_STATE_ROWS, with EO_READ_STATES,
    the record of the states read); the last ones read the real file as it ships. */
 (async () => {
@@ -966,11 +968,11 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
     return { code: st.code, ok: titleOf(sec) === `${name} · ${nWords(n)}` && idsOf(sec) === stateListed.filter(a => a.state === st.code).sort((a, b) => b.date.localeCompare(a.date) || a.title.localeCompare(b.title)).map(a => a.id).join() && (n > 0 || (sec.textContent.includes(`None listed for ${name}`) && !/not read yet/i.test(sec.querySelector('.leg-table-wrap').textContent))) }; });
   pickReal('');
   ok('every state the file says was read lists exactly its own rows in the file, under its own count (a state read with none about AI says so, and never "not read yet")', readStates.length > 0 && perState.every(x => x.ok), perState.filter(x => !x.ok).map(x => x.code).join() || `${readStates.length} states`);
-  ok('the states read are named in the note under the list, each with the number of orders read, and every other state is said to be not read', (() => { const notes = [...rsec.querySelectorAll('.leg-source')].map(p => p.textContent), line = notes[1] || ''; return readStates.length > 0 && /^States read so far: /.test(line) && readStates.every(st => line.includes(st.name + ' (') && line.includes(`${st.orders.toLocaleString('en-US')} ${st.unit} read since `)) && /Every other state is not read yet/.test(line); })(), [...rsec.querySelectorAll('.leg-source')].map(p => p.textContent.slice(0, 80)).join(' | '));
+  ok('the states read are named in the note under the list, each with the number of orders read and the year it starts, and every other state is said to be not read', (() => { const notes = [...rsec.querySelectorAll('.leg-source')].map(p => p.textContent), line = notes[1] || ''; return readStates.length > 0 && /^States read so far/.test(line) && readStates.every(st => line.includes(`${st.name} (${st.orders.toLocaleString('en-US')} ${st.unit} since ${st.from.slice(0, 4)})`)) && /Every other state is not read yet/.test(line); })(), [...rsec.querySelectorAll('.leg-source')].map(p => p.textContent.slice(0, 80)).join(' | '));
 })();
 
 /* ── Executive orders: a governor's (the owner, 2026-12-04: Illinois, Missouri and New York, and "yes and california as well", after she had been shown a sketch of the first three) ─────────────────────────────────────────────
-   The President's orders are read from the Federal Register; four states' are read from their own pages, each state on its own (tools/state_orders.py), and the file says which states were read (EXECUTIVE_ORDERS_READ.states). The page must tell a state that was
+   The President's orders are read from the Federal Register; the states' are read from their own pages, each state on its own (tools/state_orders.py, tools/state_readers.py), and the file says which states were read (EXECUTIVE_ORDERS_READ.states). The page must tell a state that was
    read, with none of its orders about AI, from one that was not read at all: "0 executive orders" for Texas would say that no governor of Texas has signed one, which no one has checked. These checks load the page with the President's three orders and a governor's
    three of invented rows (EO_FIX, EO_STATE_ROWS) and the record of four states read (EO_READ_STATES), and press everything a reader presses. */
 (async () => {
@@ -1002,7 +1004,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const notes = [...secs()[0].querySelectorAll('.leg-source')].map(p => p.textContent);
   ok('the note under the table has a paragraph for the states read: each with how many were read, since when and the latest, with every other state said to be not read; and California, which is read through its press releases, says how, in the words the file carries',
      notes.length === 3 && notes[0].endsWith(' Last order read: Executive Order 90003, published March 4, 2026.') &&
-     notes[1] === 'States read so far: California (30 press releases read since September 6, 2023, the latest November 3, 2025); Illinois (50 orders read since June 11, 2021, the latest Executive Order 2026-90, April 2, 2026); Missouri (90 orders read since January 17, 2019, the latest Executive Order 26-90, January 13, 2026); New York (40 orders read since August 24, 2021, the latest Executive Order 47.25, February 1, 2026). Every other state is not read yet, so a place that shows none may still have orders we have not added.' &&
+     notes[1] === 'States read so far: California (30 press releases since 2023), Illinois (50 orders since 2021), Missouri (90 orders since 2019), New York (40 orders since 2021). Every other state is not read yet, so a place that shows none may still have orders we have not added.' &&
      notes[2] === `California: ${EO_HOW_CA}.` && [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H3,DIV,P.note,P.note,P.note,NAV', notes.join(' | ').slice(0, 400));
   ok('the map shades the states with an order listed (California, Illinois, Missouri), and the legend says what the plain ones are: none about AI where the state was read, not read yet where it was not',
      shadedNow() === 'CA,IL,MO' && legendItems() === 'None about AI, or not read yet 48 | 1 order 3 | Federal orders, not on the map 3', shadedNow() + ' | ' + legendItems());
@@ -1036,6 +1038,40 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   fire(id('govSwitchAll'), 'click');
   await settle(10);
   ok('on All the line under the map says the orders come from the Federal Register and from the states\' own pages', /Executive orders are read every day: the President's from the Federal Register and a governor's from the state's own pages \(the note under the list says which states\), and each links to its own entry there\./.test(id('legMapSource').textContent), id('legMapSource').textContent);
+})();
+
+/* ── Executive orders: states judged by title alone (the owner, 2026-12-04, "Build the 16": twelve of the nineteen states have orders that are only PDFs, which the sync does not read) ───────────────────────────────────────
+   A state's record says how the rule was run on it (`judged`: 'text', 'title' or 'both'; a record with none, written before the fifteen later states, is 'text'). The page must not say that a state judged by title alone has "none about AI": it has
+   no order whose TITLE names AI. These checks load the President's three orders and three records (Illinois, with no `judged`; Alabama, by title; Arizona, by both) and press what a reader presses. */
+const EO_READ_MIXED = Object.assign({}, EO_READ, { states: [
+  { code: 'AL', name: 'Alabama', source: 'governor.alabama.gov', how: 'read from the Governor\'s list of executive orders on governor.alabama.gov; the orders are PDFs, so each is judged by its title alone', judged: 'title', unit: 'orders', from: '2019-01-03', latest: { number: '746', date: '2026-10-01' }, orders: 32 },
+  { code: 'AZ', name: 'Arizona', source: 'azgovernor.gov', how: 'read from the Governor\'s list on azgovernor.gov from January 2023 on', judged: 'both', unit: 'orders', from: '2023-01-02', latest: { number: '2026-03', date: '2026-10-13' }, orders: 50 },
+  EO_READ_STATES.states[1],
+] });
+(async () => {
+  const { w, d } = load('index.html', '#orders', { transform: withRows(EO_FIX, EO_READ_MIXED) });
+  await settle(10);
+  const change = (el, v) => { el.value = v; el.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const id = x => d.getElementById(x);
+  const secs = () => [...d.querySelectorAll('#enfLists section')];
+  const notesOf = () => [...secs()[0].querySelectorAll('.leg-source')].map(p => p.textContent);
+  const card = () => id('legPanel').textContent.replace(/\s+/g, ' ').trim();
+  const legendItems = () => [...d.querySelectorAll('#legLegend .leg-legend-item')].map(i => i.textContent.replace(/\s+/g, ' ').trim()).join(' | ');
+  const place = id('legStateSelect');
+  const notes = notesOf();
+  ok('with states judged in different ways the note names each with its count and the year it starts, grouped by how the rule was run on it, and says what a title alone cannot see',
+     notes.length === 3 && notes[1] === 'States read so far, each from its own pages. Judged by each order\'s text: Illinois (50 orders since 2021); judged by title alone, because the orders are PDFs: Alabama (32 orders since 2019); judged by text where an order has a page and by title where it is only a PDF: Arizona (50 orders since 2023). Every other state is not read yet, so a place that shows none may still have orders we have not added.' &&
+     notes[2].startsWith('An order that names AI only inside a PDF is not listed where the PDFs are not read'), notes.join(' | ').slice(0, 500));
+  change(place, 'AL');
+  ok('a state judged by title alone, with none listed, does not say none is about AI: the list, the card and the legend say no title names it, and the note gives the state\'s own dates and how it was read',
+     secs()[0].textContent.includes('None listed for Alabama: its governor\'s orders were read from governor.alabama.gov and none has a title that names AI (the orders themselves are PDFs, which are not read).') &&
+     /Executive orders\s*None with AI in the title: its governor's orders were read, and the orders themselves are PDFs\./.test(card()) && legendItems() === 'Alabama none with AI in the title' &&
+     notesOf().includes('Alabama: 32 orders read since January 3, 2019, the latest No. 746, October 1, 2026; read from the Governor\'s list of executive orders on governor.alabama.gov; the orders are PDFs, so each is judged by its title alone.'), secs()[0].textContent.slice(0, 300) + ' | ' + card() + ' | ' + legendItems());
+  change(place, 'AZ');
+  ok('a state judged by both says so when it has none listed',
+     secs()[0].textContent.includes('None listed for Arizona: its governor\'s orders were read from azgovernor.gov and none is about AI (judged by the text where an order has a page, and by the title where it is only a PDF).') && legendItems() === 'Arizona none about AI', secs()[0].textContent.slice(0, 300) + ' | ' + legendItems());
+  change(place, 'IL');
+  ok('a state whose record has no `judged` (written before the fifteen later states) is judged by text', secs()[0].textContent.includes('None listed for Illinois: its governor\'s orders were read from illinois.gov and none is about AI.') && legendItems() === 'Illinois none about AI', secs()[0].textContent.slice(0, 200) + ' | ' + legendItems());
 })();
 
 /* ── Enforcement and Cases: the real rows, as they ship ───────────────────────────────────────────────────────────────
@@ -1109,7 +1145,8 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
                   : b.textContent.includes(`None listed for ${name} yet.`) && !link;
        }), card());
   }
-  const none = Object.keys(JSON.parse(w.eval('JSON.stringify(US_MAP.states)'))).find(c => !real.some(a => a.state === c) && pathFor(c));
+  const orderStates = new Set(JSON.parse(w.eval('JSON.stringify(EXECUTIVE_ORDERS)')).map(a => a.state).filter(Boolean));   // the executive orders are a kind of row too: a state that has one does not say "None listed" for it
+  const none = Object.keys(JSON.parse(w.eval('JSON.stringify(US_MAP.states)'))).find(c => !real.some(a => a.state === c) && !orderStates.has(c) && pathFor(c));
   if (real.length && none) {
     pathFor(none).dispatchEvent(new w.MouseEvent('mouseover', { bubbles: true }));
     const nm = d.querySelector('#legPanel .leg-panel-title').textContent.trim();
@@ -3507,7 +3544,8 @@ const govBillsTests = async () => {
     const tilesNow = () => [...d.querySelectorAll('#legTiles .leg-tile')].filter(b => /fill-b/.test(b.getAttribute('class'))).map(b => b.getAttribute('data-state'));
     const stateName = code => w.eval(`US_MAP.states[${JSON.stringify(code)}].name`);
     const billsIn = code => w.eval(`LEGISLATION_DATA.filter(b => b.level === 'state' && b.state === ${JSON.stringify(code)} && !b.passing && LEGISLATION_STAGES[b.stage] && LEGISLATION_STAGES[b.stage].active).length`);
-    const rowsIn = code => rows.filter(a => (route === 'all' || a.kind === kind) && a.state === code).length;
+    const orderRows = route === 'all' ? JSON.parse(w.eval('JSON.stringify(EXECUTIVE_ORDERS)')) : [];   // All counts the executive orders as items too; the other sections count their own kind alone
+    const rowsIn = code => rows.filter(a => (route === 'all' || a.kind === kind) && a.state === code).length + orderRows.filter(a => a.state === code).length;
     const inPlace = code => (bills ? billsIn(code) : 0) + (route === 'legislation' ? 0 : rowsIn(code));
     const noun = n => route === 'all' ? (n === 1 ? 'item' : 'items') : bills ? (n === 1 ? 'bill' : 'bills') : kind === 'case' ? (n === 1 ? 'case' : 'cases') : (n === 1 ? 'action' : 'actions');
     const pinState = code => { sel.value = code; sel.dispatchEvent(new w.Event('change', { bubbles: true })); };
@@ -4576,8 +4614,15 @@ const syncedTextTests = async () => {
      /#factBankArea \.bar-toolbar[^{]*\{[^}]*position:\s*sticky;\s*top:\s*0/.test(barCss) && /#factBankArea \.bar-chips[^{]*\{[^}]*position:\s*sticky;\s*top:\s*var\(--bar-toolbar-h/.test(barCss) &&
      /#factBankArea \.bar-search[^{]*\{[^}]*position:\s*sticky;\s*top:\s*calc\(var\(--bar-toolbar-h,\s*0px\)\s*\+\s*var\(--bar-chips-h/.test(barCss) &&
      /@media \(max-width: 640px\), \(max-height: 760px\)\s*\{[^}]*#factBankArea \.bar-search[^}]*position:\s*static/.test(barCss) && /#cardsGrid, #allFactsView \{ scroll-margin-top: calc\(var\(--bar-h/.test(barCss));
-  ok('the Foundational checkbox stays hidden while no fact is marked foundational',
-     d.getElementById('kfFoundational').closest('.ctl-check').hidden === !(w.FACT_BANK || []).some(f => f.foundational));
+  /* FACT_BANK is a top-level const, so it is not a property of the window: read it with w.eval, as the search test below does.
+     The old line read w.FACT_BANK, which is always undefined, so it only ever passed because no fact was marked foundational;
+     the first two foundational sources (2026-12-04) made the page show the box, correctly, and the test fail. A fact counts
+     only when its paper is on the site, as the page's own liveFacts does. */
+  ok('the Foundational checkbox is shown exactly when some fact on the site is marked foundational, and hidden otherwise',
+     (() => {
+       const onSite = new Set(w.eval('RESEARCH_DATA').map(p => p.id));
+       return d.getElementById('kfFoundational').closest('.ctl-check').hidden === !w.eval('FACT_BANK').some(f => f.foundational && onSite.has(f.paperId));
+     })());
   /* A card's source is read from its own View Summary link, not from its id: record ids are opaque
      (ADR 0003), and two of them (kf-41-1 and kf-41-3) belong to paper 228. */
   const pidOf = el => { const a = el.querySelector('.fc-actions a.act-btn'); return a ? a.getAttribute('href').replace('#entry/', '') : null; };
