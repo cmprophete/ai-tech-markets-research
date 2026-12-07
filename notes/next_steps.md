@@ -2,6 +2,7 @@
 
 Queue for extracting facts from the remaining tracker entries. The pilot
 plus batches 1-13 are done; what remains (109 entries, batches 14-23) is below.
+A backfill run on 2026-12-04 did part of it and stopped early: see the last section, "Backfill run".
 
 The queue is now sorted newest first by publication year: 2026 papers come first,
 then 2025, and so on. Work the recent years first. Within a year, order does not
@@ -303,3 +304,20 @@ stronger model re-rate.
 
 - 91 — Machine Bias (ProPublica, 2016)
 - 92 — The Perpetual Line-Up: Unregulated Police Face Recognition in America (Georgetown Law Center on Privacy & Technology, 2016)
+
+## Backfill run, 2026-12-04 (not one of the batches above)
+
+A pass over the papers on the site that had no facts (54 of them, newest first; the 8 already in PENDING_SOURCES.md left out), run on request as "the fact bank across all research".
+Sonnet 5.5 agents followed the skill, three or four papers each, in two waves; every quote was checked word for word against the saved text of its source before it was merged.
+It stopped on purpose after two waves, at 93 percent of the weekly usage window, so most of the list is still to do.
+
+- **Merged: 21 facts from 8 papers** (91 (3), 106 (3), 266 (1), 292 (2), 293 (3), 295 (3), 297 (3), 316 (3)). Two sources, 106 and 293, carry the optional `foundational` flag, the first records in the data to do so, so the Fact Bank now shows its Foundational filter.
+- **Examined, zero facts** (nothing concrete to quote; recorded here so nobody reads them again):
+  - 229: pure theory, a formal political-economy model whose results are theorems; no measured, estimated or calibrated numbers.
+  - 230: pure theory, an extended social-learning model whose results are theorems; no measured, estimated or simulated numbers.
+  - 290: a Brookings summary of a January 2026 symposium; only participants' views, no measurement or dataset (the two figures in it are titles of other sources).
+- **Pending, added to PENDING_SOURCES.md:** 288, 287, 286 (a bot-challenge page, HTTP 403, for every plain request; each needs a local copy).
+- **Still to run (40):**
+  - never examined (32): 289, 296, 291, 294, 282, 299, 112, 306, 121, 269, 173, 116, 117, 252, 150, 122, 131, 305, 101, 111, 133, 95, 98, 102, 100, 125, 139, 232, 93, 263, 99, 92.
+  - examined by batches 1-13 with no facts recorded (8), so run these last or not at all: 197, 113, 231, 141, 224, 123, 169, 168.
+- **One overlap to settle:** kf-227-1 (paper 227, a citing paper) and kf-292-1 (paper 292, the primary) carry the same 16 percent estimate. The skill says to keep a statistic only on its primary source, so kf-227-1 can go; it was left because it was already there. Paper 293 (the August 2026 revision) now leads with 19 percent.
