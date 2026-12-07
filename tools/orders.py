@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""orders.py -- the executive orders about AI, read from the Federal Register and from four states' own pages.
+"""orders.py -- the executive orders about AI, read from the Federal Register and from the states' own pages (every state that has a reader: tools/state_orders.py, tools/state_readers.py).
 
     python3 tools/orders.py check                          # validate data/executive-orders.js (reads no network): safe anywhere
     python3 tools/orders.py selftest                       # the rules below, run against canned data (offline)
-    python3 tools/orders.py build [--cache DIR] [--full]   # read the Federal Register and the four states, and rewrite the file: what the daily sync runs; only in a scratch copy of the repo
+    python3 tools/orders.py build [--cache DIR] [--full]   # read the Federal Register and the states, and rewrite the file: what the daily sync runs; only in a scratch copy of the repo
 
 WHAT THIS OWNS. All of data/executive-orders.js: the EXECUTIVE_ORDERS array that the Executive orders section of the Government action tab lists, and EXECUTIVE_ORDERS_READ, which
 says how far each source has been read. Nothing is entered by hand and nothing comes from the Google Sheet (the owner, 2026-12-03: "it should be automatic and synced
@@ -11,8 +11,9 @@ from the data sources"). The daily sync (.github/workflows/research-sync.yml) is
 
 THE SOURCES, and nothing else. The President's orders: the Federal Register (https://www.federalregister.gov, API: https://www.federalregister.gov/developers/documentation/api/v1), the Office
 of the Federal Register's own record of every executive order: its title, the day it was signed, the day and page it was published, the President, and the Office's own notes on what a later order
-did to it ("Revoked by: EO 14148, January 20, 2025"). U.S. Government work, public domain, no key. A governor's orders: each state's own pages, one reader for each of Illinois, Missouri, New York
-and California, in tools/state_orders.py (what each source gives, and what it does not, is in that file and in docs/legislation-sources.md); the owner asked for those four on 2026-12-04. No
+did to it ("Revoked by: EO 14148, January 20, 2025"). U.S. Government work, public domain, no key. A governor's orders: each state's own pages, one reader for each state, Illinois, Missouri, New York
+and California in tools/state_orders.py and fifteen more in tools/state_readers.py (what each source gives, and what it does not, is in those files and in docs/legislation-sources.md); the owner asked for the
+first four on 2026-12-04 and, after a survey of the other 46 states, for sixteen ("Build the 16"): Pennsylvania's orders are on no page that can be read without reading PDFs, so fifteen were built. No
 third party's list is used or compared with.
 
 WHICH ORDERS. Every executive order signed since FROM (January 1, 2019, the year the first one about AI was signed) is read, and one is LISTED when it is about AI by the same terms the
@@ -20,8 +21,9 @@ bills use (CORE and RELATIVES in tools/congress_fetch.py, the owner's rule of 20
 close relatives such as generative, chatbot, deepfake, digital replica, automated decision, frontier model and autonomous weapon; "algorithm" only in a title): its TITLE names AI, or its TEXT
 names AI at least THRESHOLD times. An order that names AI only in passing (a list of topics, one mention in a long text) is not listed. THRESHOLD is a judgment, not a measurement: when it
 was set (2026-12-03) the 47 orders that name AI at all fell into 14 that name it 17 to 492 times and 33 that name it 7 times or fewer, and nothing in between, so the line was not close for
-any of them; a threshold change takes a `build --full`, which reads every order again. The four states' orders are judged by the same rule (tools/state_orders.py hands it the same three
-functions), on the state's own title where it has one. Every other state is not read, and the page says so.
+any of them; a threshold change takes a `build --full`, which reads every order again. The states' orders are judged by the same rule (tools/state_orders.py hands it the same three
+functions), on the state's own title where it has one, and on each order's text where the order has a page of it: where an order is only a PDF this tool does not read it, so the rule runs on
+the title alone, `mentions` is null and the row says so (see "JUDGED BY TEXT, BY TITLE, OR BOTH" in tools/state_orders.py). Every other state is not read, and the page says so.
 
 STATUS (the President's orders). An order's status is the Office of the Federal Register's own note of what a later order did to it: every line of the order's notes whose label ends in "by" ("Revoked by", "Amended by",
 "Superseded in part by", "Rescinded by", "Suspended by", "Reinstated by", "Continued by"), in the Office's words with only the order numbers written out. With no such line the status reads
@@ -43,6 +45,7 @@ sync still reports it (it has no read to keep when the state has never been read
 import argparse
 import datetime
 import html
+import http.client
 import json
 import os
 import re
@@ -59,7 +62,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 import congress_fetch  # noqa: E402  the one definition of "about AI" (CORE, RELATIVES), shared with the bills
-import state_orders  # noqa: E402  the four states' readers; it is handed the rule below and never defines its own
+import state_orders  # noqa: E402  the states' readers (it imports tools/state_readers.py); it is handed the rule below and never defines its own
 
 DATA = os.path.join(ROOT, 'data', 'executive-orders.js')
 API = 'https://www.federalregister.gov/api/v1/documents.json'
@@ -77,23 +80,27 @@ ISO = re.compile(r'^\d{4}-\d{2}-\d{2}$')
 HEADER = """/* data/executive-orders.js: the executive orders about AI, listed by the Executive orders section of the Government action tab (src/js/55-enforcement.js).
 
    GENERATED by tools/orders.py from the Federal Register (https://www.federalregister.gov, through its public API: the Office of the Federal Register's own record of every executive
-   order; U.S. Government work, public domain, no key) and, for four states, from each state's own pages (tools/state_orders.py). The daily sync (.github/workflows/research-sync.yml) is
+   order; U.S. Government work, public domain, no key) and, for each state in EXECUTIVE_ORDERS_READ.states, from that state's own pages (tools/state_orders.py and tools/state_readers.py, a
+   reader for each state). The daily sync (.github/workflows/research-sync.yml) is
    the only writer of this file: DO NOT EDIT IT, and do not commit a local build. Nothing here is entered by hand and nothing comes from the Google Sheet: an order appears when its source
    publishes it, and the President's status changes when the Office of the Federal Register records what a later order did to it. The file loads at runtime, so a reload shows a change; no build.
 
    WHICH ORDERS. Every executive order signed since January 1, 2019 (the year the first one about AI was signed) is read, and one is listed when it is about AI by the same terms the bills
    use (tools/congress_fetch.py: artificial intelligence, AI, superintelligence, machine learning, large language models, and AI's close relatives such as generative, chatbot, deepfake,
    digital replica, automated decision, frontier model and autonomous weapon; "algorithm" counts only in a title): its TITLE names AI, or its TEXT names it at least 10 times (THRESHOLD in
-   tools/orders.py). An order that names AI only in passing is not listed. The same rule judges a governor's order, on the state's own title (Missouri's orders have none, so the Secretary of
-   State's one-line description stands in; for California the headline of the Governor's press release). Only Illinois, Missouri, New York and California are read; every other state is not
-   read yet, and the page says so. California is read through the Governor's press releases about his orders, not the orders themselves: he publishes no list, and the orders are PDFs, some
-   of them scans. Nothing here is legal advice.
+   tools/orders.py). An order that names AI only in passing is not listed. The same rule judges a governor's order, on the state's own title where it has one (Missouri's orders have none, so the
+   Secretary of State's one-line description stands in; for California the headline of the Governor's press release; Alaska's have only a number, so only their text counts) and on the text of
+   each order that is a page. An order that is only a PDF is NOT read: the rule runs on its title alone, the state's record says so (`judged`), the row's `mentions` is null (nothing was
+   counted, which is not the same as none) and its `what` ends "Judged by its title alone", so an order of that kind whose title does not name AI is not listed. Only the states in
+   EXECUTIVE_ORDERS_READ.states are read; every other state is not read yet, and the page says so. California is read through the Governor's press releases about his orders, not the orders
+   themselves: he publishes no list, and the orders are PDFs, some of them scans. Nothing here is legal advice.
 
    EXECUTIVE_ORDERS_READ says how far each source has been read. For the Federal Register: `from` is the first day read, `latest` the order it published last when the file was written (its
    number and the day it was published: the page says so under the list), and `orders` how many executive orders have been read in all, not only the ones listed. `states` has one record
-   for each state that is read: its `code` and `name`; `source`, the site it is read from; `how`, in a sentence, how its orders are found; `unit`, what `orders` counts there ("orders", or
-   "press releases" for California); `from`, the date of the oldest read; `latest`, the number (none for California) and date of the newest; and `orders`, how many were read in all, not only
-   the ones listed.
+   for each state that is read: its `code` and `name`; `source`, the site it is read from; `how`, in a sentence, how its orders are found and what is not read (a governor's earlier orders that the
+   site does not hold, a series that is not executive orders); `judged`, what the rule ran on ("text", "title" or "both": the text where an order has a page of it, its title where it is only a
+   PDF); `unit`, what `orders` counts there ("orders", or "press releases" for California); `from`, the date of the oldest read; `latest`, the number (none for California, and where a state does
+   not number its orders) and date of the newest; and `orders`, how many were read in all, not only the ones listed.
 
    A federal row, as the page reads it:
 
@@ -109,10 +116,11 @@ HEADER = """/* data/executive-orders.js: the executive orders about AI, listed b
                is an order that ended by its own terms
      url       the order's entry on federalregister.gov
      inTitle   whether its title names AI
-     mentions  how many times its text names AI (what the rule above counts)
+     mentions  how many times its text names AI (what the rule above counts); null for a state's order judged by its title alone
 
    A state row has the same keys with `state` (the state's code) after `level`, and: id "eo-", the code and the state's number ("eo-il-2026-07"; California's has the release's number on
-   the Governor's site); level "state"; body "Governor of" and the state; date the day the state dates the order (California: the day the release was published); title "Executive Order",
+   the Governor's site; where a state's numbering restarts with each governor the governor's name is in it, "eo-nj-murphy-346"; where an order has no number of its own, what the state's
+   address gives); level "state"; body "Governor of" and the state; date the day the state dates the order (California: the day the release was published); title "Executive Order",
    the state's number and the state's own title (Illinois writes its titles in capitals, and they are given here in the capitals' ordinary form; Missouri has none, so its title is the number
    alone and `what` is the Secretary of State's description; California's is the release's headline, with the order's number in front when the release names exactly one); `what` where it
    was read, or what the state says of it; outcome the status the state publishes, as the state wrote it (only Missouri's list notes one, and reads "No revocation recorded" when it notes
@@ -190,7 +198,9 @@ def http_get(url, sleep=time.sleep):
             if e.code not in (429, 500, 502, 503, 504):
                 raise Abort(f'{url}: {last}')
             wait = _retry_after(e) or min(120, 8 * 2 ** attempt)
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+        except (urllib.error.URLError, OSError, http.client.HTTPException) as e:
+            # OSError and not only TimeoutError: on Python 3.9 a page that stalls while it is being read raises socket.timeout, an OSError that is neither a URLError nor a TimeoutError (3.10 made it one),
+            # and a connection cut in the middle of a body is http.client.IncompleteRead. Both are the kind of failure that waiting and asking again mends.
             last = str(e)
             wait = min(60, 5 * 2 ** attempt)
         sleep(wait)
@@ -470,6 +480,9 @@ def build(get=http_get, path=DATA, cache=None, full=False, sleep=time.sleep, pau
     return code_out
 
 
+JUDGED_WORDS = {'text': 'text', 'title': 'title alone', 'both': 'text, or title alone for an order that is only a PDF'}   # what `check` prints for a state's `judged`
+
+
 def cmd_check(path=DATA):
     if not os.path.exists(path):
         print(f'check: {path} does not exist', file=sys.stderr)
@@ -489,7 +502,7 @@ def cmd_check(path=DATA):
     mine = [r for r in rows if r.get('level') == 'federal']
     print(f'  ok  data/executive-orders.js: {len(mine)} executive orders listed of {read["orders"]} read, through Executive Order {read["latest"]["number"]} (published {read["latest"]["published"]})')
     for s in read['states']:
-        print(f'      {s["name"]}: {sum(1 for r in rows if r.get("state") == s["code"])} listed of {s["orders"]} {s["unit"]} read, {s["from"]} to {s["latest"]["date"]}')
+        print(f'      {s["name"]}: {sum(1 for r in rows if r.get("state") == s["code"])} listed of {s["orders"]} {s["unit"]} read, {s["from"]} to {s["latest"]["date"]}, judged by {JUDGED_WORDS.get(s.get("judged"), "?")}')
     return 0
 
 
@@ -668,9 +681,11 @@ def _selftest():
         except Exception as e:           # http_get gives up with an Abort whatever the trouble was
             raise Abort(str(e))
 
+    FIRST_FOUR = ['CA', 'IL', 'MO', 'NY']        # the states the canned world has pages for; the others have their own tests (tools/state_readers_tests.py)
+
     def run(path, **kw):
         said = []
-        code = build(get=world, path=path, sleep=lambda s: None, out=said.append, today=today, **kw)
+        code = build(get=world, path=path, sleep=lambda s: None, out=said.append, today=today, **dict({'states': FIRST_FOUR}, **kw))
         return code, said
 
     def order_pages():
@@ -795,6 +810,11 @@ def _selftest():
             expect(False, 'a 404 stops the build at once')
         except Abort as e:
             expect('404' in str(e), 'a 404 stops the build at once, without waiting')
+        import socket
+        script[:] = [socket.timeout('The read operation timed out'), http.client.IncompleteRead(b'par'), 'ok']
+        naps.clear()
+        body = http_get('https://www.federalregister.gov/t', sleep=naps.append)
+        expect(body == b'body' and naps == [5, 10], 'a page that stalls while it is read (socket.timeout, which on Python 3.9 is neither a URLError nor a TimeoutError) or is cut in the middle (IncompleteRead) is asked for again after a pause')
         script[:] = [Fake429(429)] * TRIES
         naps.clear()
         try:
@@ -825,7 +845,7 @@ def main(argv):
     sub = ap.add_subparsers(dest='cmd')
     sub.add_parser('check', help='validate data/executive-orders.js (no network)')
     sub.add_parser('selftest', help="the tool's own tests (no network)")
-    b = sub.add_parser('build', help='read the Federal Register and four states, and rewrite data/executive-orders.js (the sync runs this; scratch copies only)')
+    b = sub.add_parser('build', help='read the Federal Register and the states, and rewrite data/executive-orders.js (the sync runs this; scratch copies only)')
     b.add_argument('--cache', help='a folder that keeps each order\'s text (DIR/<number>.txt, and DIR/states/ for the states), so a second --full build reads nothing again')
     b.add_argument('--full', action='store_true', help='read every order\'s text again, not only the new ones')
     args = ap.parse_args(argv)
