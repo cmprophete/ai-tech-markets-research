@@ -20,8 +20,8 @@ so whatever is set to `approved` reaches the site within a day.
 
 The same Sheet has two more tabs, `cases` and `enforcement`, which feed the key cases and the enforcement
 actions the same way: see "The cases and enforcement tabs" below. The **executive orders** are not in the Sheet at
-all: `tools/orders.py` reads the President's from the Federal Register, and the governors' of California, Illinois,
-Missouri and New York from those states' own pages (`tools/state_orders.py`), in the same daily sync (the owner,
+all: `tools/orders.py` reads the President's from the Federal Register, and the governors' of nineteen states
+from those states' own pages (`tools/state_orders.py`, `tools/state_readers.py`), in the same daily sync (the owner,
 2026-12-03: "it should be automatic and synced from the data sources"), so there is nothing to add, edit or approve by hand; see
 [`docs/legislation-sources.md`](../docs/legislation-sources.md).
 
@@ -183,7 +183,7 @@ python3 tools/actions.py selftest                                    # the rules
 ## Scope
 
 `tools/research.py` owns only the **research list** (`RESEARCH_DATA`), `tools/actions.py` the cases and the
-enforcement actions (above), and `tools/orders.py` the executive orders (from the Federal Register and four states' own pages, not the Sheet). Everything else is outside the Sheet:
+enforcement actions (above), and `tools/orders.py` the executive orders (from the Federal Register and nineteen states' own pages, not the Sheet). Everything else is outside the Sheet:
 the policy cards (`POLICY_DATA`) and the category list in `data/tracker-data.js`, the Fact Bank
 (`data/fact-bank-data.js`), the paper summaries (`data/paper-summaries.js`) and the legislation data are
 edited by hand or written by a tool of their own (the table in the [root README](../README.md) says which). The Government action section of each policy card's dialog is not curated here either: the page works it out from the card's own words and the lists, so there is nothing to fill in (see [`docs/adr/0011-policy-cards-point-at-government-action.md`](../docs/adr/0011-policy-cards-point-at-government-action.md)).
