@@ -411,7 +411,7 @@
         // shape, so it is counted apart, as every territory's rows are. The federal rows and the other places are not in view.
         const n = legPlaceCount(solo, lists, all), where = escapeHTML(legName(solo));
         // (on Executive orders a state with none is "none about AI" where its governor's orders were read and "not read yet" where they were not: "no orders" would say no one issued one, which no one has checked)
-        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? 'none about AI' : 'not read yet') : 'no ' + many;
+        const noneHere = lists && data.k.kind === 'order' ? (enfStateRead(solo) ? (enfJudged(enfStateRead(solo)) === 'title' ? 'none with AI in the title' : 'none about AI') : 'not read yet') : 'no ' + many;
         items = legOnMap(solo) ? [`<span class="leg-legend-item"><span class="leg-swatch${key(solo) ? ' fill-' + key(solo) : ''}"></span>${where} <span class="leg-muted-count">${n ? legNum(n) + ' ' + (n === 1 ? one : many) : noneHere}</span></span>`]
                                : n ? [note(`${where} ${many}, not on the map`, n)] : [`<span class="leg-legend-item">${where} <span class="leg-muted-count">${noneHere}</span></span>`];
       } else {
