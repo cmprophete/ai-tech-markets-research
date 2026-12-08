@@ -10,8 +10,8 @@ name: Checks
 #   Research data validates   content/research.csv and the data files disagree, or a row is incomplete.
 #   Research tool self-test   tools/research.py no longer round-trips the CSV or breaks a status rule.
 #   Cases and enforcement data validates
-#                             content/cases.csv and content/enforcement.csv are invalid, or
-#                             data/legislation-actions.js is not what they build (edited by hand).
+#                             content/actions.csv is invalid, or data/legislation-actions.js is not
+#                             what it builds (edited by hand).
 #   Cases and enforcement tool self-test
 #                             tools/actions.py no longer keeps its rules or round-trips the file.
 #   Executive orders data validates
