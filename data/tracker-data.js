@@ -900,7 +900,7 @@ const RESEARCH_DATA = [
     source: "Julia Angwin, Jeff Larson, Surya Mattu, Lauren Kirchner — ProPublica",
     sourceUrl: "https://www.propublica.org/article/machine-bias-risk-assessments-in-criminal-sentencing",
     category: "criminal-justice", geography: "us",
-    keyFinding: "Risk assessment software used across the U.S. to predict future criminals flags Black defendants as future criminals at nearly twice the rate of white defendants, even after controlling for criminal history, age, and gender.",
+    keyFinding: "ProPublica's analysis of risk scores for more than 7,000 people arrested in Broward County, Florida, found that the COMPAS risk assessment tool wrongly labeled Black defendants who did not reoffend as higher risk at almost twice the rate of white defendants (44.9% versus 23.5%). After controlling for criminal history, age, and gender, Black defendants were still 77% more likely to be scored higher risk for a future violent crime and 45% more likely for any future crime.",
     takeaways: [
       "Black defendants were 77% more likely to be labeled higher risk for future violent crime and 45% more likely to be labeled higher risk generally, with error patterns running in opposite directions by race.",
       "The algorithm’s inverse error pattern is systematic: Black defendants are disproportionately mislabeled high-risk, while white defendants who go on to reoffend are more often labeled low-risk.",
@@ -924,11 +924,11 @@ const RESEARCH_DATA = [
     source: "Rashida Richardson, Jason M. Schultz, Kate Crawford — NYU Law Review",
     sourceUrl: "https://www.nyulawreview.org/wp-content/uploads/2019/04/NYULawReview-94-Richardson-Schultz-Crawford.pdf",
     category: "criminal-justice", geography: "us",
-    keyFinding: "Thirteen U.S. cities with documented police misconduct — including departments under federal consent decrees — were actively using predictive policing systems trained on the same corrupt data that misconduct produced.",
+    keyFinding: "Of thirteen U.S. jurisdictions that used or developed predictive policing tools while under investigations, consent decrees, or court-monitored settlements over unlawful policing, the authors found nine where police data from the period of unlawful practices was available to train or inform those systems; for the other four the research was not conclusive. Chicago is the clearest case, where dirty data was ingested directly into the city's system.",
     takeaways: [
       "Predictive policing launders discriminatory enforcement: systems like PredPol and HunchLab train on historical arrest data that reflects the biases of the officers who generated it, then output algorithmic predictions that appear objective and are harder to contest legally.",
-      "The “dirty data cities” identified include jurisdictions where police data was formally found tainted through civil rights investigations, consent decrees, and federal oversight, yet procurement processes contained no requirement to audit training data for such contamination.",
-      "No existing legal framework requires law enforcement agencies to assess whether training data is compromised by past misconduct before deploying predictive systems, a structural accountability gap with no current remedy."
+      "Limited public transparency makes it hard to draw a straight line from dirty data to a deployed system: the authors report strong evidence that Chicago's system used dirty data, an extremely high likelihood or risk in New Orleans and Maricopa County, and at least some risk in the other jurisdictions where the data was available.",
+      "The authors argue that, with few incentives and almost no requirements for police departments to self-monitor and reform the practices that create biased data, departments are unlikely to flag problems for vendors to remove, and there is no current mechanism to identify them in real time, so vendor fixes such as removing known cases are likely inadequate."
     ],
   },
   { id: 94, date: "2019-10-25", added: "2026-04-30",
@@ -1581,11 +1581,11 @@ const RESEARCH_DATA = [
     sourceUrl: "https://www.fhfa.gov/news/videos/inside-the-fhfa-2024-generative-ai-in-housing-finance-techsprint",
     category: "policy", geography: "us",
     evidence: "official",
-    keyFinding: "The Federal Housing Finance Agency's 2024 TechSprint convened lenders, regulators, servicers, data scientists, and technology companies to explore how generative AI can promote a transparent, fair, equitable, and inclusive housing finance system. This represents FHFA's first formal institutional engagement with generative AI in regulated housing markets, signaling that AI governance in housing finance has entered the federal regulatory agenda.",
+    keyFinding: "The Federal Housing Finance Agency's 2024 TechSprint, its second, convened lenders, regulators, servicers, data scientists, and technology companies to explore how generative AI could promote a transparent, fair, equitable, and inclusive housing finance system. Teams worked on four focus areas (consumer experience, assessing creditworthiness, operations, and risk management and compliance) and presented ideas to an independent panel of judges at a Demo Day.",
     takeaways: [
       "FHFA's framing of the challenge — 'how could generative AI promote a transparent, fair, equitable, and inclusive housing finance system' — embeds equity as a design criterion rather than a post-hoc compliance concern, a standard that, if applied in procurement and supervision, would be more demanding than existing AVM bias audit proposals.",
       "The convening of lenders, regulators, servicers, and technologists within a federal regulatory context establishes FHFA as an active participant in AI governance rather than a passive observer, creating leverage for embedding fair lending standards in AI tool design before commercial products are deployed at scale.",
-      "The TechSprint model — structured rapid prototyping within a regulatory sandbox — builds agency technical capacity without waiting for rulemaking cycles: FHFA staff gain direct exposure to generative AI capabilities and limitations that inform the agency's ability to evaluate and supervise AI tools used by regulated entities.",
+      "The TechSprint model, an in-person, team-based problem-solving event that ends in a Demo Day, can build agency technical capacity without waiting for rulemaking cycles: FHFA staff gain direct exposure to generative AI capabilities and limitations that inform the agency's ability to evaluate and supervise AI tools used by regulated entities.",
       "Lenders and servicers should anticipate AI-specific fair lending examination criteria emerging from FHFA's growing technical engagement: the institutional groundwork for supervisory expectations around generative AI in housing finance is being laid before those expectations are formalized."
     ],
   },
@@ -1717,18 +1717,17 @@ const RESEARCH_DATA = [
       "The gap between AI hype cycles and documented labor market outcomes creates both a challenge and an opportunity for worker organizing: challenging exaggerated displacement claims is as strategically important as resisting actual deployment, since premature capitulation to AI inevitability narratives weakens bargaining positions before organizing begins."
     ],
   },
-  { id: 224, date: "2025-01-01", added: "2026-06-08",
+  { id: 224, date: "2026-05-01", added: "2026-06-08",
     title: "Luddite Lab Case Study Highlights: Common Insights Across Worker AI Campaigns",
     source: "Luddite Lab / DAIR Institute",
     sourceUrl: "https://cdn.sanity.io/files/uvgbyd32/production/24174957c8758c301a572b801bdf150f3024d8b1.pdf",
     category: "workers", geography: "us",
     evidence: "analysis",
-    keyFinding: "Synthesizes cross-cutting insights from Luddite Lab's case studies of worker campaigns resisting AI deployment, identifying common patterns in organizing strategy, contract language, and the conditions under which workers have successfully won AI governance provisions. Provides a comparative analysis of tactics and outcomes across journalism, media, and healthcare sectors.",
+    keyFinding: "A two-page synthesis of the shared insights the authors drew from their case studies of worker campaigns against management's use of AI. They observe that the fight begins long before the bargaining agreement and does not end when it is signed, that it is about AI but also about dignity, autonomy, and the traditional labor fights over speedups, layoffs, and staffing, and that workers should decide which technologies are deployed in their workplaces.",
     takeaways: [
-      "Successful worker AI campaigns share a common structural feature: they establish AI governance as a collective bargaining issue before deployment, organizing before the technology is embedded gives workers maximum leverage; organizing after deployment is structurally harder and produces weaker protections.",
-      "Political education and member capacity-building appear consistently in successful campaigns: workers who understand AI systems can identify deployment risks, develop credible demands, and sustain organizing pressure over multi-year cycles, informal knowledge is not a substitute for systematic member education.",
-      "Contract language won across these campaigns — consent requirements, transparency obligations, nurse-controlled committees, AI use disclosures — provides a replicable toolkit that other unions can adapt without starting from scratch; the most effective language is sector-specific and tied to existing worker expertise.",
-      "Worker AI organizing is expanding beyond legacy union industries: the combination of established union precedents in media and healthcare with rising organizing energy in tech creates conditions for a broader AI governance movement, the Luddite Lab case studies collectively document that worker power over AI is achievable, sector-specific, and accumulating across industries."
+      "Organizing against AI has to start long before the next bargaining agreement and continue after it is signed: political education takes time, and management's productivity demands keep coming even where an agreement has explicit protections against AI.",
+      "The authors frame the fight as about AI but not only about AI: AI is one of many tools management uses to discipline workers, so the response also means reinvesting in traditional labor fights against speedups, layoffs, and staffing shortages.",
+      "Workers should control the technology they use: AI allows workplace surveillance at a granularity and totality not possible before, and employers can capture and sell employee data as an asset, so the authors argue that workers should decide what technology is deployed in their workplaces."
     ],
   },
   { id: 225, date: "2026-06-01", added: "2026-06-22",
@@ -2064,7 +2063,7 @@ const RESEARCH_DATA = [
     sourceUrl: "https://www.brookings.edu/articles/local-implications-data-centers-rural-communities-us/",
     category: "community", geography: "us",
     evidence: "analysis",
-    keyFinding: "As AI demand pushes large data-center proposals into rural America, communities weigh promised gains against costs to land, water, power, and services, often with limited local authority and little transparency; Brookings finds local opposition is emerging as the leading constraint on siting.",
+    keyFinding: "As AI demand pushes large data-center proposals into rural America, communities weigh promised gains against costs to land, water, power, and services, often with limited local authority and little transparency; a Brookings summary of a January 2026 symposium says local opposition will likely soon become the leading constraint on siting and approvals.",
     takeaways: [
       "Local opposition, cutting across political lines, is likely to become the leading constraint on data-center siting and approvals.",
       "Promised employment benefits are variable and often overstated, with construction surges giving way to few durable jobs.",
@@ -2092,9 +2091,9 @@ const RESEARCH_DATA = [
     sourceUrl: "https://digitaleconomy.stanford.edu/news/canaries-interest-rates-and-timinga-more-on-recent-drivers-of-employment-changes-for-young-workers/",
     category: "labor", geography: "us",
     evidence: "analysis",
-    keyFinding: "Responding to critics, the authors find that interest rates and timing do not explain the disproportionate decline in entry-level employment in AI-exposed occupations; the pattern holds across interest-rate-sensitivity groups and becomes statistically significant in 2024 once firm-level effects are controlled.",
+    keyFinding: "Responding to critics, the authors say existing evidence does not suggest interest rates are a good explanation for the disproportionate decline in entry-level employment in AI-exposed occupations: those jobs are less rate-sensitive on average, and the most AI-exposed occupations fell more than average in both below-median and above-median interest-rate-exposure groups. On timing the evidence is only suggestive: with the broadest controls (firm-time effects) the decline is significant only in 2024, and the authors say earlier declines are likely at least partly due to other factors.",
     takeaways: [
-      "AI-exposed occupations are, on average, less sensitive to interest rates, so rate increases do not account for their entry-level employment declines.",
+      "AI-exposed occupations are, on average, less sensitive to interest rates, so rate increases are an unlikely explanation for their entry-level employment declines, though the authors note the rate data are coarser than the AI-exposure data and do not condition on age.",
       "The declines appear across both below-median and above-median interest-rate-exposure groups.",
       "Controlling for firm-time effects, employment declines in AI-exposed occupations become statistically significant only in 2024.",
       "Among workers aged 22 to 25, the most AI-exposed quintile saw roughly a 16% relative employment decline by October 2025.",
@@ -2128,7 +2127,7 @@ const RESEARCH_DATA = [
       "Concentrates the opportunity in three high-emitting sectors (power, food, mobility) that together are nearly half of global emissions."
     ],
   },
-  { id: 295, date: "2026-08-12", added: "2026-08-31",
+  { id: 295, date: "2026-08-04", added: "2026-08-31",
     title: "AI-driven productivity gains enable more CO2 emissions than they avoid in a global energy-economy model",
     source: "Will Alpine et al. — npj Climate Action",
     sourceUrl: "https://www.nature.com/articles/s44168-026-00411-0",
