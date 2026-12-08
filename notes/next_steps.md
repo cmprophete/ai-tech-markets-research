@@ -317,7 +317,33 @@ It stopped on purpose after two waves, at 93 percent of the weekly usage window,
   - 230: pure theory, an extended social-learning model whose results are theorems; no measured, estimated or simulated numbers.
   - 290: a Brookings summary of a January 2026 symposium; only participants' views, no measurement or dataset (the two figures in it are titles of other sources).
 - **Pending, added to PENDING_SOURCES.md:** 288, 287, 286 (a bot-challenge page, HTTP 403, for every plain request; each needs a local copy).
-- **Still to run (40):**
+- **Still to run (40), all run since: see the 2026-12-07 section below:**
   - never examined (32): 289, 296, 291, 294, 282, 299, 112, 306, 121, 269, 173, 116, 117, 252, 150, 122, 131, 305, 101, 111, 133, 95, 98, 102, 100, 125, 139, 232, 93, 263, 99, 92.
   - examined by batches 1-13 with no facts recorded (8), so run these last or not at all: 197, 113, 231, 141, 224, 123, 169, 168.
 - **One overlap to settle:** kf-227-1 (paper 227, a citing paper) and kf-292-1 (paper 292, the primary) carry the same 16 percent estimate. The skill says to keep a statistic only on its primary source, so kf-227-1 can go; it was left because it was already there. Paper 293 (the August 2026 revision) now leads with 19 percent.
+
+## Backfill run, 2026-12-07 (the rest of the list)
+
+Run on her word "keep going until my usage limits are up", in the session that holds the tools.
+Sonnet 5.5 agents followed the skill, one to four papers each, in six waves. Every quote was checked word for word against the saved text of its source before it was merged, every record's ratings and caveat were read, and the bank was searched for each statistic's number before merging.
+All 54 papers on the 2026-12-04 list are now processed. The bank went from 394 to 459 records; the Fact Bank tab shows 325 facts from 123 sources, and its Foundational filter 12 facts from 4 sources. Weekly usage ended at 22 percent (it was 1 percent when the run resumed), and no extra usage credits were spent.
+
+- **Merged: 65 facts from 26 papers** (92 (3), 93 (3), 99 (3), 100 (3), 101 (2), 102 (3), 116 (3), 117 (3), 121 (2), 123 (1), 125 (1), 131 (3), 133 (3), 139 (2), 150 (3), 173 (3), 232 (3), 263 (1), 269 (2), 282 (3), 289 (2), 291 (1), 294 (3), 296 (3), 299 (3), 306 (3)). Two more sources carry the optional `foundational` flag, 173 (a hub of 11 case studies) and 92 (the 150-page Perpetual Line-Up report, whose 117 million figure paper 125 cites), so four sources have it now (106, 293, 173, 92).
+- **Read from a different copy than the tracker's link** (each fact's provenance and caveat say so; compare the quotes with the published version before quoting verbatim): 131 (the arXiv paper, not OpenAI's page), 100 (the arXiv preprint, v3), 232 (IZA Discussion Paper 12293, April 2019, not the published JEP text; MIT DSpace's published version answered HTTP 429).
+- **Examined, zero facts** (recorded so nobody reads them again):
+  - 98: a conceptual essay, read from its arXiv preprint; its one concrete sentence (India, Indonesia and South Africa declining the 2019 Osaka Track) is a second-hand news citation and political 2.
+  - 111: a whitepaper with no data of its own; its figures are other parties' numbers cited in passing.
+  - 112: a whitepaper; its one figure (about half of every ad dollar) links to a 2020 UK study that says something different (51 percent of spend reached publishers) and is not US data.
+  - 113: a qualitative study-tour brief with no measured number.
+  - 141: an opinion essay; its only figures are the author's own timelines.
+  - 169: a video page and a program page that give dates and focus areas only.
+  - 197: a six-minute commentary with no data.
+  - 224: a two-page qualitative synthesis with no number.
+  - 231: a purely theoretical model.
+  - 252: NIST AI RMF 1.0, a voluntary framework with no findings.
+  - 305: a policy framework built on qualitative examples, with no figures of its own.
+- **Still pending (6), in `PENDING_SOURCES.md`:** 95 (NEJM, Cloudflare challenge; PubMed's record lists no PubMed Central copy), 122 (the tracker link is NLIHC's summary, which holds no figures, and the HUD memo it links answers 404), 168 (the Stanford site is restricted to Stanford's network), 286, 287 and 288 (Cloudflare challenge, from the first run). Each needs a local copy.
+- **Overlaps to settle** (nothing was deleted): kf-163-2 (Jacobin) repeats the 24 to 44 Mt CO2 estimate whose primary source is kf-296-1, and kf-227-1 repeats kf-292-1 (the first run's). Paper 289's 56 percent fossil-electricity fact was left out because paper 299 holds it. kf-291-1 is the superseded 13 percent figure; its caveat says so.
+- **Second-hand or weak, with the caveat saying so:** kf-263-1 (a LAANE survey figure relayed by the explainer, truth 2), kf-125-1 (the Amazon recruiting tool, from two news articles), kf-93-2 and kf-93-3 (Chicago's Strategic Subject List, via Upturn and Chicago magazine), kf-99-2 (a documented case with no figure) and kf-99-3 (a vendor's own claim, truth 2). kf-116-1's quote says "per year" for what is a 2018 to 2021 total; its caveat corrects it.
+- **Tracker wording she may want to change in the Sheet** (hers, so not touched): 169's key finding says "first formal institutional engagement" but the page calls it FHFA's second TechSprint; 224's PDF is dated May 2026 while the tracker says 2025-01-01, and its key finding's sectors are not in that document; 93's key finding overstates the paper (nine of the thirteen jurisdictions screened had dirty data available, four were inconclusive). Upturn's Help Wanted (99) cites strong numbers from other studies, for example Quillian et al., PNAS 2017; they would work as entries of their own.
+- Checks run on a copy of the finished repo: `python3 build.py --check` ok, `node tests/interactions.js` 1091 pass, `node tests/routes.js` 44 routes unchanged; in a browser the Fact Bank tab and its Foundational filter load with no console warnings. Files to commit: `data/fact-bank-data.js`, `data/fact-bank-context.js`, `notes/PENDING_SOURCES.md`, `notes/next_steps.md`.
