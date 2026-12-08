@@ -25,16 +25,20 @@ name: Sync research from Google Sheet
 # Then it runs on the schedule below, or on demand: Actions tab > this workflow
 # > "Run workflow". Change the cron (or delete the schedule block) to taste.
 #
-# ── THE CASES AND ENFORCEMENT TABS (same Sheet, a second step) ────────────────────────
-# The `cases` and `enforcement` tabs of the same Sheet are the master for the key cases and
-# the enforcement actions, and this run is the only writer of data/legislation-actions.js and
-# of their snapshots content/cases.csv and content/enforcement.csv (tools/actions.py; the
-# columns are in content/README.md). One-time setup, like the research tab's:
-#   4. In Google Sheets, publish EACH of the two tabs as CSV (File > Share > Publish to web >
-#      pick the tab > Comma-separated values (.csv) > Publish) and copy the two links.
-#   5. Repo Settings > Secrets and variables > Actions > Variables > two more repository
-#      variables:  CASES_SHEET_URL  and  ENFORCEMENT_SHEET_URL  (one link each).
-# Until BOTH are set the step prints a notice and leaves the two lists as they are. A row that
+# ── THE ACTIONS TAB (same Sheet, a second step: the key cases and the enforcement actions) ──
+# The `actions` tab of the same Sheet is the master for the key cases and the enforcement actions
+# (one tab since 2026-12-08; before, they were the `cases` and `enforcement` tabs), and this run is
+# the only writer of data/legislation-actions.js and of its snapshot content/actions.csv
+# (tools/actions.py; the columns are in content/README.md). Which section of the page lists a row
+# comes from its `who acted`: a court is a case, anyone else an enforcement action. One-time setup,
+# like the research tab's:
+#   4. In Google Sheets, publish the tab as CSV (File > Share > Publish to web > pick the tab >
+#      Comma-separated values (.csv) > Publish) and copy the link.
+#   5. Repo Settings > Secrets and variables > Actions > Variables > one more repository variable:
+#      ENFORCEMENT_SHEET_URL  (that link; it keeps the name it had when this was the enforcement tab).
+#      CASES_SHEET_URL is the old `cases` tab's link, and is not needed: while it is still set, that
+#      tab is read too (it is empty once its rows have moved to `actions`), and it can be deleted.
+# Until ENFORCEMENT_SHEET_URL is set the step prints a notice and leaves the list as it is. A row that
 # does not pass the rules (a typo in a status, an approved row with no source) fails only that
 # step: the research is still synced and committed, and the run ends red so the row gets fixed.
 # Only rows whose `status` is "approved" reach the site. A published tab is readable by anyone
@@ -66,7 +70,7 @@ name: Sync research from Google Sheet
 # A failed run changes nothing on the site, so it can go unnoticed for days (it did, in
 # November 2026). So when any step fails, a final step opens one issue titled
 # "Research sync failed", or adds a comment to the one already open, with what the sync
-# printed and a link to the run. A bad row in the cases and enforcement tabs, or a failed
+# printed and a link to the run. A bad row in the actions tab, or a failed
 # read of the Federal Register or of a state, which leaves the research synced, is reported the
 # same way and the issue says so. The first run that
 # succeeds afterwards closes the issue with a comment. It uses the built-in token (the
@@ -119,22 +123,26 @@ jobs:
             python3 tools/research.py build --sheet "$SHEET_URL"
           } 2>&1 | tee "$RUNNER_TEMP/research-sync.log"
 
-      - name: Pull the cases and enforcement tabs and rebuild
+      - name: Pull the actions tab (key cases and enforcement actions) and rebuild
         id: actions
         continue-on-error: true    # a bad row there must not hold back the research
         env:
-          CASES_URL: ${{ vars.CASES_SHEET_URL }}
-          ENFORCEMENT_URL: ${{ vars.ENFORCEMENT_SHEET_URL }}
+          ACTIONS_URL: ${{ vars.ENFORCEMENT_SHEET_URL }}   # the actions tab's link (the variable keeps its old name)
+          CASES_URL: ${{ vars.CASES_SHEET_URL }}           # optional: the old cases tab, read too while it is still set
           PYTHONUNBUFFERED: "1"
         run: |
           # Kept in a file too, for the failure report below.
           set -o pipefail
           {
-            if [ -z "$CASES_URL" ] || [ -z "$ENFORCEMENT_URL" ]; then
-              echo "::notice::CASES_SHEET_URL and ENFORCEMENT_SHEET_URL are not both set, so the cases and enforcement lists are left as they are. See the header of this workflow."
+            if [ -z "$ACTIONS_URL" ]; then
+              echo "::notice::ENFORCEMENT_SHEET_URL is not set, so the cases and enforcement list is left as it is. See the header of this workflow."
               exit 0
             fi
-            python3 tools/actions.py build --cases "$CASES_URL" --enforcement "$ENFORCEMENT_URL"
+            args=(--actions "$ACTIONS_URL")
+            if [ -n "$CASES_URL" ]; then
+              args+=(--cases "$CASES_URL")
+            fi
+            python3 tools/actions.py build "${args[@]}"
           } 2>&1 | tee "$RUNNER_TEMP/actions-sync.log"
 
       - name: Read the executive orders from the Federal Register and the states, and rebuild
@@ -151,7 +159,7 @@ jobs:
       - name: Commit and push if anything changed
         id: push
         run: |
-          FILES="content/research.csv data/tracker-data.js content/cases.csv content/enforcement.csv data/legislation-actions.js data/executive-orders.js"
+          FILES="content/research.csv data/tracker-data.js content/actions.csv data/legislation-actions.js data/executive-orders.js"
           if git diff --quiet -- $FILES; then
             echo "No changes; nothing to commit."
           else
@@ -162,14 +170,14 @@ jobs:
             git push
           fi
 
-      - name: End red if the cases and enforcement pull or the executive orders read failed (any of its sources)
+      - name: End red if the actions tab pull or the executive orders read failed (any of its sources)
         if: steps.actions.outcome == 'failure' || steps.orders.outcome == 'failure'
         env:
           ACTIONS_OUTCOME: ${{ steps.actions.outcome }}
           ORDERS_OUTCOME: ${{ steps.orders.outcome }}
         run: |
           if [ "$ACTIONS_OUTCOME" = "failure" ]; then
-            echo "::error::The cases and enforcement tabs were NOT synced: the step above names the row to fix. The research was synced."
+            echo "::error::The actions tab (the key cases and enforcement actions) was NOT synced: the step above names the row to fix. The research was synced."
           fi
           if [ "$ORDERS_OUTCOME" = "failure" ]; then
             echo "::error::The executive orders were NOT all read: the step above says which source (the Federal Register, or a state) and why. A source that failed keeps its last good read in data/executive-orders.js, and the rest was written. The research was synced."
@@ -197,9 +205,9 @@ jobs:
           {
             if [ "$BUILD_OUTCOME" != "failure" ] && [ "$PUSH_OUTCOME" != "failure" ] && { [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; }; then
               if [ "$ACTIONS_OUTCOME" = "failure" ] && [ "$ORDERS_OUTCOME" = "failure" ]; then
-                echo "The research tab was synced, but the cases and enforcement tabs and the executive orders were not, so those lists stay at the last good sync until this is fixed."
+                echo "The research tab was synced, but the actions tab (key cases and enforcement actions) and the executive orders were not, so those lists stay at the last good sync until this is fixed."
               elif [ "$ACTIONS_OUTCOME" = "failure" ]; then
-                echo "The research tab was synced, but the cases and enforcement tabs were not, so those two lists stay at the last good sync until this is fixed."
+                echo "The research tab was synced, but the actions tab (key cases and enforcement actions) was not, so those two lists stay at the last good sync until this is fixed."
               else
                 echo "The research tab was synced, but the executive orders were not all read (the log below names the source: the Federal Register, or a state), so the part that failed stays at its last good read until this is fixed."
               fi
@@ -220,7 +228,7 @@ jobs:
             elif [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; then
               shown=0
               if [ "$ACTIONS_OUTCOME" = "failure" ] && [ -s "$alog" ]; then
-                echo "What the cases and enforcement step printed (the last 40 lines):"
+                echo "What the actions tab step printed (the last 40 lines):"
                 echo
                 echo '```'
                 tail -n 40 "$alog" | sed 's/^::error:://'
