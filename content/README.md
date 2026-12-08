@@ -18,8 +18,8 @@ The aim is to add new papers about once a month (the table in the [root README](
 says who does what, and how often, for every part of the site). The sync runs every day,
 so whatever is set to `approved` reaches the site within a day.
 
-The same Sheet has two more tabs, `cases` and `enforcement`, which feed the key cases and the enforcement
-actions the same way: see "The cases and enforcement tabs" below. The **executive orders** are not in the Sheet at
+The same Sheet has one more tab, `actions`, which feeds the key cases and the enforcement
+actions the same way: see "The actions tab" below. The **executive orders** are not in the Sheet at
 all: `tools/orders.py` reads the President's from the Federal Register, and the governors' of nineteen states
 from those states' own pages (`tools/state_orders.py`, `tools/state_readers.py`), in the same daily sync (the owner,
 2026-12-03: "it should be automatic and synced from the data sources"), so there is nothing to add, edit or approve by hand; see
@@ -95,7 +95,7 @@ published site never reads the Sheet; only this build step does.
 
 **If a run fails**, the site stays at the last good sync, and the workflow opens one GitHub
 issue titled **Research sync failed**: it holds what the sync printed (the row it names, for a
-Sheet problem) and a link to the run. A bad row in the `cases` or `enforcement` tab is reported the same way; the issue then says that the research was synced and those two lists were not. Each further failed run adds a comment to that issue, and
+Sheet problem) and a link to the run. A bad row in the `actions` tab is reported the same way; the issue then says that the research was synced and the key cases and enforcement actions were not. Each further failed run adds a comment to that issue, and
 the first run that succeeds closes it. To clear it, fix the row in the Sheet and use "Run
 workflow" in the Actions tab. For it to reach you, Issues must be switched on for the repo and
 you must watch them (Watch > Custom > Issues); it needs no secrets and no other setup.
@@ -121,23 +121,32 @@ a link): they tell you which row (its number, its id and its title or link). `ch
 refuses if a policy card, `{{cite}}` token or Fact Bank fact points at an id that is in no
 row of the Sheet.
 
-## The cases and enforcement tabs
+## The actions tab (key cases and enforcement actions)
 
-The same Sheet has two more tabs, **`enforcement`** (an agency or an attorney general acted) and **`cases`**
-(a court decided, or is deciding). They feed the Enforcement and Cases sections of the Government action tab
-the same way the research tab feeds Papers: the daily sync (`tools/actions.py`, the second step of
-`.github/workflows/research-sync.yml`) is the **only writer** of `data/legislation-actions.js` and of their
-snapshots `content/enforcement.csv` and `content/cases.csv`. Add, change, approve and archive rows **in the
-Sheet**; never edit those three files, and never commit a local `build`. `python3 tools/actions.py check`
-(which CI runs) fails if the data file is not what the snapshots build, so a hand edit is caught.
+The same Sheet has one more tab, **`actions`**: a row for each thing an agency, an attorney general or a court
+did about AI. It feeds the Enforcement and Cases sections of the Government action tab the same way the research
+tab feeds Papers: the daily sync (`tools/actions.py`, the second step of `.github/workflows/research-sync.yml`)
+is the **only writer** of `data/legislation-actions.js` and of its snapshot `content/actions.csv`. Add, change,
+approve and archive rows **in the Sheet**; never edit those two files, and never commit a local `build`.
+`python3 tools/actions.py check` (which CI runs) fails if the data file is not what the snapshot builds, so a
+hand edit is caught. (Until 2026-12-08 the rows were on two tabs, `enforcement` and `cases`, with the same
+columns and a snapshot each. The tool still reads those two tabs when it is given their links, so the code and
+the Sheet can change on different days.)
 
-The two tabs have the same columns, read by header name (their order does not matter, and a title row above the header is skipped, as on the research tab):
+**Which section lists a row is worked out from `who acted`; there is no column for it.** A court (a name with
+"Court" or "Circuit" in it: `U.S. District Court, N.D. Cal.`, `U.S. Court of Appeals, 9th Cir.`) decided a
+case, and the row is listed under **Cases**; anyone else (an agency, an attorney general) took an action, and
+the row is listed under **Enforcement**. Write a court's full name: a name with no such word (`9th Cir.` on its
+own) is read as an agency and listed under Enforcement. `python3 tools/actions.py check` prints every row with
+its status and its section, and so does each sync's log, so a row in the wrong section is easy to see.
+
+The columns are read by header name (their order does not matter, and a title row above the header is skipped, as on the research tab):
 
 | Column | What goes in it |
 |---|---|
 | `status` | `under review`, `approved` or `archived`, from the dropdown. **Blank means under review.** Only `approved` rows are published, and only they are checked, so a row can be written over several days and nothing half-finished reaches the site. |
 | `date` | The date of the action or the ruling, as on the source page. |
-| `who acted` | The agency or attorney general, or the court: `Federal Trade Commission`, `Texas Attorney General`, `U.S. District Court, N.D. Cal.`. |
+| `who acted` | The agency or attorney general, or the court: `Federal Trade Commission`, `Texas Attorney General`, `U.S. District Court, N.D. Cal.`. A court's full name is what lists the row under Cases (above). |
 | `jurisdiction` | `Federal`, or the state (also DC and Puerto Rico) whose attorney general acted or whose court decided. It decides where the row is listed. |
 | `matter` | What to call it, on one line: `FTC and Rite Aid`, `Mobley v. Workday`. |
 | `description` | One or two sentences in our own words: what was alleged or decided, and what was required. |
@@ -154,7 +163,7 @@ allegation is "alleged", never "found" (most actions are settlements without an 
 only what that court held). Nothing here is legal advice, and the page says nothing like it. The `status`
 column is how that read is enforced: leave a row under review until it has been read, then approve it.
 
-To **add** a row: add it to the right tab and leave `status` blank while you write it; set it to `approved`
+To **add** a row: add it to the tab and leave `status` blank while you write it; set it to `approved`
 when it is complete and has been read. To **update** one (a case moves): change `outcome` and `checked`. To
 **retire** one without losing it: set `status` to `archived` and say why in `notes`. Each of these reaches
 the site at the next sync (the Actions tab can run it at once); there is nothing to run or commit. A row's id
@@ -162,22 +171,25 @@ is made by the tool from its matter and its year, and the page only needs it to 
 
 **An approved row that is incomplete stops the pull** (a missing source, a date that is not a date, a
 jurisdiction that is not Federal or a state, an outcome with no `checked` date, a topic that is not one of
-the page's): nothing is written, the lists stay as they were, and the run ends red with the row's number and
-what is wrong. The research is still synced and committed, because the two steps are separate.
+the page's, the same matter, date and `who acted` on two approved rows): nothing is written, the lists stay as
+they were, and the run ends red with the row's number and what is wrong. The research is still synced and
+committed, because the two steps are separate.
 
-**How the sync reads the tabs.** Each tab is published as CSV (**File > Share > Publish to web**, pick the
-tab, choose **CSV**), and the two links are the repository variables `CASES_SHEET_URL` and
-`ENFORCEMENT_SHEET_URL` (the one-time setup is in the header comment of the workflow). Until both are set the
-step prints a notice and leaves the lists as they are. A published tab is readable by anyone who has its
-link, rows under review and `notes` included, as the research tab is. If a tab comes back with no rows at all
-while the snapshot has some, the build refuses to write (a bad export is far likelier than a decision to take
-every row off the site); `--allow-empty` overrides that.
+**How the sync reads the tab.** The tab is published as CSV (**File > Share > Publish to web**, pick the tab,
+choose **CSV**), and its link is the repository variable `ENFORCEMENT_SHEET_URL` (it keeps the name it had when
+this was the enforcement tab; the one-time setup is in the header comment of the workflow). `CASES_SHEET_URL`,
+the old `cases` tab's link, is not needed: while it is set that tab is read too (it is empty once its rows have
+moved), and it can be deleted. Until `ENFORCEMENT_SHEET_URL` is set the step prints a notice and leaves the
+lists as they are. A published tab is readable by anyone who has its link, rows under review and `notes`
+included, as the research tab is. If the Sheet comes back with no rows at all while the snapshot has some, the
+build refuses to write (a bad export is far likelier than a decision to take every row off the site);
+`--allow-empty` overrides that.
 
 ```sh
-python3 tools/actions.py check                                       # validate the snapshots and that the data file is what they build; writes nothing
-python3 tools/actions.py check --cases <url> --enforcement <url>     # the same, on the tabs as the Sheet has them now
-python3 tools/actions.py build --cases <url> --enforcement <url>     # what the sync runs (scratch copy only)
-python3 tools/actions.py selftest                                    # the rules, on tiny in-memory sheets
+python3 tools/actions.py check                          # validate the snapshot and that the data file is what it builds, and list each row's section; writes nothing
+python3 tools/actions.py check --actions <url>          # the same, on the tab as the Sheet has it now
+python3 tools/actions.py build --actions <url>          # what the sync runs (scratch copy only)
+python3 tools/actions.py selftest                       # the rules, on tiny in-memory sheets
 ```
 
 ## Scope
@@ -193,7 +205,7 @@ anything kept only in the repo's copy of a paper would be wiped at the next sync
 
 ## Also in this folder
 
-`cases.csv` and `enforcement.csv` are the snapshots of the Sheet's two other tabs (above), written only by the sync.
+`actions.csv` is the snapshot of the Sheet's `actions` tab (above), written only by the sync.
 `legislation-state-summaries.json` is not part of the research pipeline. It holds the legislatures' own
 summaries for some state bills (Illinois, New Jersey and Maryland), read from their sites by
 `tools/state_summaries.py`, and is never edited by hand; see
