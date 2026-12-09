@@ -1,5 +1,5 @@
   /* ── LEGISLATION TAB ─────────────────────────────────────────────────────────────────────────────────────────
-     A map of the states and its card and the bills table (src/js/60-legislation.js builds them; Executive orders, Enforcement and Cases share the map, the toolbar and the area). The type is the site's: the section titles and the
+     A map of the states and its card and the bills table (src/js/60-legislation.js builds them; Executive orders and Enforcement and cases share the map, the toolbar and the area). The type is the site's: the section titles and the
      panel title are the 20px bold of the Landscape area titles, the small labels are the header's group-label spec, text is 14px,
      the chips are the Papers chips and the section switch is the Landscape Map/Links toggle. The fills are the site's palette:
      navy for the strongest state of a layer and tints of it below. The variables live on the area
@@ -241,7 +241,7 @@
   .leg-table a:hover { text-decoration-thickness: 2px; }
   .leg-source { max-width: var(--lede-measure); margin: 12px 2px 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
 
-  /* ── Executive orders, Enforcement and Cases (src/js/55-enforcement.js) ── Their list sits in the same area as the bills' (#enforcementArea, under the map), and reuses the toolbar, the chips, the search bar, the tables and the
+  /* ── Executive orders, and Enforcement and cases (src/js/55-enforcement.js) ── Their list sits in the same area as the bills' (#enforcementArea, under the map), and reuses the toolbar, the chips, the search bar, the tables and the
      section titles (the classes above), so it adds only what is its own: a title that stands out in the Matter column and that column's minimum width, and the columns' shares: Date and Who acted
      do not wrap into towers, Matter takes the most, Outcome and Source the rest. */
   #enforcementArea { margin-top: 38px; }
