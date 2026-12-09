@@ -27,7 +27,7 @@ the title alone, `mentions` is null and the row says so (see "JUDGED BY TEXT, BY
 
 STATUS (the President's orders). An order's status is the Office of the Federal Register's own note of what a later order did to it: every line of the order's notes whose label ends in "by" ("Revoked by", "Amended by",
 "Superseded in part by", "Rescinded by", "Suspended by", "Reinstated by", "Continued by"), in the Office's words with only the order numbers written out. With no such line the status reads
-"No revocation recorded". It is a record, not a legal finding: whether a court has blocked an order is not in it (the Cases section), nor is an order that ended by its own terms. The notes are
+"No revocation recorded". It is a record, not a legal finding: whether a court has blocked an order is not in it (the Enforcement and cases section), nor is an order that ended by its own terms. The notes are
 read again at every build, so a revocation shows the day after the Office records it. A state's status is only what that state publishes (Missouri's list notes an order that was terminated or
 rescinded; Illinois, New York and California publish none), and the row says so.
 
@@ -112,7 +112,7 @@ HEADER = """/* data/executive-orders.js: the executive orders about AI, listed b
      title     "Executive Order 14110: " and the title the Federal Register gives it
      what      where and when it was published: the Federal Register's volume and page, and the day
      outcome   its status, in the Office of the Federal Register's own words: what that Office has recorded a later order doing to it ("Revoked by Executive Order 14148 (January 20, 2025)",
-               "Amended by ..."), or "No revocation recorded" when it has recorded nothing. It is not a legal finding: whether a court has blocked an order is not in it (see Cases), and nor
+               "Amended by ..."), or "No revocation recorded" when it has recorded nothing. It is not a legal finding: whether a court has blocked an order is not in it (see Enforcement and cases), and nor
                is an order that ended by its own terms
      url       the order's entry on federalregister.gov
      inTitle   whether its title names AI
