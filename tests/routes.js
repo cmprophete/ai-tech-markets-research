@@ -34,12 +34,12 @@ const ROUTES = [
   '#fact-bank', '#policy',
   '#brief',        // Brief (an excerpt of Becky Chao's brief), first in the Policy group (called Agenda until 2026-11-19)
   '#agenda',       // the Brief's old name: lands on it, and the address bar is rewritten to #brief
-  '#all',          // All, the last of the five sections in the Government action tab's switch (Legislation, Executive orders, Enforcement, Cases, All): everything at once
+  '#all',          // All, the last of the four sections in the Government action tab's switch (Legislation, Executive orders, Enforcement and cases, All): everything at once
   '#legislation',  // Legislation, the bills alone
-  '#enforcement',  // Enforcement, one of the lists of the Government action tab (a placeholder until the data file has a row of its kind)
-  '#cases',        // Cases, the third section
-  '#enforcement/federal', '#enforcement/texas', '#cases/texas',   // the same sections on a place, which they share with Legislation
-  '#enforcement/nowhere', '#cases/nowhere',                       // not a place: every jurisdiction, and the address is rewritten to the section's own
+  '#enforcement',  // Enforcement and cases, one list of the Government action tab (a placeholder until the data file has a row)
+  '#cases',        // Cases, the old address of what is now the one Enforcement and cases section (2026-12-09): it lands there and the address bar is rewritten to #enforcement
+  '#enforcement/federal', '#enforcement/texas', '#cases/texas',   // the section on a place, which it shares with Legislation (#cases/texas is rewritten to #enforcement/texas)
+  '#enforcement/nowhere', '#cases/nowhere',                       // not a place: every jurisdiction, and the address is rewritten to the section's own (#enforcement)
   '#solutions',   // retired tab, now an alias of #policy (the address bar is rewritten)
   // Removed routes, pinned so their fall-through to About cannot regress
   // silently. The Economy tab (Data Tracker + Job Displacement) and its routes
@@ -51,7 +51,7 @@ const ROUTES = [
   // policies on the page (it opens on the first pair and the address is rewritten to name it). Appended last so that the rows above keep their places in a sliced run.
   '#compare', '#compare/ui-reform/guaranteed-income-ubi', '#compare/nowhere/ui-reform',
   // Every state at once as a place (the States button, 2026-11-24): the same sections on `states`, which the Show menu's All states entry and the map's States button also choose.
-  '#enforcement/states', '#cases/states',
+  '#enforcement/states', '#cases/states',   // (the second is the old address: rewritten to #enforcement/states)
   // The Landscape on Links (2026-11-24, docs/adr/0009-links-policy-addresses.md): the policy it opens with, a policy, and an id that is no policy on the page (it opens on the first policy and the address is rewritten to
   // name it). Appended last, as the Compare routes were, so that the rows above keep their places in a sliced run.
   '#links', '#links/ui-reform', '#links/nowhere',
