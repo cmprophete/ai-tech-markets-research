@@ -2,12 +2,12 @@
   .policy-view .cards-area           { padding: 0; }
   #policyArea                        { display: none; }
   .policy-view #policyArea           { display: block; }
-  /* Executive orders, Enforcement and Cases while the data file has no row of their kind: placeholders. The shared masthead leads each (copy in TAB_DESCS) and one note sits under it, in the
+  /* Executive orders and Enforcement and cases while the data file has no row of their kind: placeholders. The shared masthead leads each (copy in TAB_DESCS) and one note sits under it, in the
      Fact Bank's caution-callout language (gold rule, tinted ground, small uppercase label), so a page with nothing on it still looks deliberate. The Brief tab (view key agenda) is a page of its own
      (agenda.css) and keeps this note only for the case its data did not load. Each area takes the masthead's inset from .cards-area. */
   #agendaArea                        { display: none; }
   .agenda-view #agendaArea           { display: block; }
-  .agenda-view .cards-area, .enforcement-view .cards-area, .cases-view .cards-area, .orders-view .cards-area, .all-view .cards-area { padding-top: 0; }
+  .agenda-view .cards-area, .enforcement-view .cards-area, .orders-view .cards-area, .all-view .cards-area { padding-top: 0; }
   .placeholder-note {
     max-width: var(--lede-measure); margin: 24px 0 0; padding: 9px 14px;
     background: rgba(235,195,130,0.16); border-left: 3px solid var(--gold); border-radius: 0 var(--r-card) var(--r-card) 0;
@@ -24,13 +24,13 @@
   #aboutArea                         { display: none; }
   .about-view #aboutArea             { display: block; }
   .about-view .header-tab-desc       { display: none; }
-  /* Government action: its five sections, Legislation, Executive orders, Enforcement, Cases and All, are ONE area (#legislationArea: the toolbar, the topic chips, the search, the map and the section's own list; legislation.css).
+  /* Government action: its four sections, Legislation, Executive orders, Enforcement and cases, and All, are ONE area (#legislationArea: the toolbar, the topic chips, the search, the map and the section's own list; legislation.css).
      The area takes the masthead's inset from .cards-area. A control or a list that belongs to some of the sections is shown only there: gov-leg-only for the bills' own (Legislation and All), gov-lists-only
-     for the lists' own controls (Executive orders, Enforcement and Cases), and the three lists (#enforcementArea) everywhere but Legislation. */
+     for the lists' own controls (Executive orders and Enforcement and cases), and the two lists (#enforcementArea) everywhere but Legislation. */
   #legislationArea                   { display: none; }
-  .all-view #legislationArea, .legislation-view #legislationArea, .enforcement-view #legislationArea, .cases-view #legislationArea, .orders-view #legislationArea { display: block; }
+  .all-view #legislationArea, .legislation-view #legislationArea, .enforcement-view #legislationArea, .orders-view #legislationArea { display: block; }
   .legislation-view .cards-area      { padding-top: 0; }
-  .enforcement-view .gov-leg-only, .cases-view .gov-leg-only, .orders-view .gov-leg-only { display: none; }
+  .enforcement-view .gov-leg-only, .orders-view .gov-leg-only { display: none; }
   .legislation-view .gov-lists-only, .all-view .gov-lists-only { display: none; }
   .legislation-view #enforcementArea { display: none; }
   /* ── ABOUT: the front page ───────────────────────────────────────────────────────────────────────────────────
