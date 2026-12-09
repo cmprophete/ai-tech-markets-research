@@ -1,14 +1,14 @@
-      <!-- ── GOVERNMENT ACTION ── (the one nav tab, with five sections, in the switch's order Legislation, Executive orders, Enforcement, Cases and All, each a view of its own: routes #legislation, #orders, #enforcement, #cases, #all; the tab opens on Legislation, the first in the switch: the owner, 2026-11-24; it was All, which comes last, from 2026-11-18). One area serves all five, in this
+      <!-- ── GOVERNMENT ACTION ── (the one nav tab, with four sections, in the switch's order Legislation, Executive orders, Enforcement and cases, and All, each a view of its own: routes #legislation, #orders, #enforcement, #all (#cases is the old address of Cases, which Enforcement and cases took in on 2026-12-09: the owner, "cases and enforcement aren't combined on the site"); the tab opens on Legislation, the first in the switch: the owner, 2026-11-24; it was All, which comes last, from 2026-11-18). One area serves all four, in this
            order from the top: the toolbar (the section switch, the Show menu, on Legislation and All the Status menu and the checkbox for the bills that only lightly mention AI, and at its right end the Reset button, which puts the whole tab back as it opens: no jurisdiction, no filter anywhere, the order reset, the All view), the topic chips,
            the search (and on Legislation the Sort menu), the result line, the map of the states with its card, and then the section's own list: the bills here (#legBillsSection), or the rows of data/legislation-actions.js (#enforcementArea, lower down), and on All all of them, in this order: the bills,
-           the executive orders, the key cases and the enforcement actions. The map and the card are the same in all five (src/js/60-legislation.js builds everything above the lists from data/us-map.js, the
-           outlines, data/legislation-data.js, the stages and the topics, and data/legislation-bills.js, the bills, which are fetched the first time any of the five
-           sections opens); src/js/55-enforcement.js draws the three lists. A control or a list that belongs to some of the sections carries gov-leg-only (the bills' own: Status, the checkbox, the topic chips, the search, Sort, the
-           result line and the bills table: shown on All and Legislation), gov-lists-only (the lists' own: the chips, the search, a Sort menu and the result line, shown on Executive orders, Enforcement and Cases; the two Sort menus, #legSort and #enfSort, are one setting for the tab,
+           the executive orders, the key cases and the enforcement actions. The map and the card are the same in all four (src/js/60-legislation.js builds everything above the lists from data/us-map.js, the
+           outlines, data/legislation-data.js, the stages and the topics, and data/legislation-bills.js, the bills, which are fetched the first time any of the four
+           sections opens); src/js/55-enforcement.js draws the two lists. A control or a list that belongs to some of the sections carries gov-leg-only (the bills' own: Status, the checkbox, the topic chips, the search, Sort, the
+           result line and the bills table: shown on All and Legislation), gov-lists-only (the lists' own: the chips, the search, a Sort menu and the result line, shown on Executive orders and Enforcement and cases; the two Sort menus, #legSort and #enfSort, are one setting for the tab,
            legView.sort), and src/styles/policy.css shows it only there. All is Legislation's controls, which then narrow the lists as well (their words and topics are the same vocabulary), and every list: the bills,
-           the executive orders, the key cases and the enforcement actions, with a card that holds all of it. Legislation, Executive orders, Enforcement and Cases show their own data alone. The map's states carry no letters of their own (pointing at one names it in the panel); #legTiles
-           holds one button for each state too small to point at, which the script adds; at the map's bottom right (#legLevels) are #legFedBtn, the Federal button (Congress is a place like a state: the same handlers pin and unpin it), and #legStatesBtn, the States button (every state at once, the Show menu's All states; the owner, 2026-11-24), and the place pinned decides what the map shades (Federal shades nothing, since a federal row is on no state, and a single pinned state shades only itself). The bills table is paged (#legBillsPager), and the bills arrive in a file of their own. The masthead above, one for all five sections, is
-           govLede() and govMasthead() in src/js/60-legislation.js (TAB_DESCS in src/js/70-render.js gives all five sections the same). The place chosen in the Show menu (or on the map) is shared by all five. -->
+           the executive orders, the key cases and the enforcement actions, with a card that holds all of it. Legislation, Executive orders and Enforcement and cases show their own data alone. The map's states carry no letters of their own (pointing at one names it in the panel); #legTiles
+           holds one button for each state too small to point at, which the script adds; at the map's bottom right (#legLevels) are #legFedBtn, the Federal button (Congress is a place like a state: the same handlers pin and unpin it), and #legStatesBtn, the States button (every state at once, the Show menu's All states; the owner, 2026-11-24), and the place pinned decides what the map shades (Federal shades nothing, since a federal row is on no state, and a single pinned state shades only itself). The bills table is paged (#legBillsPager), and the bills arrive in a file of their own. The masthead above, one for all four sections, is
+           govLede() and govMasthead() in src/js/60-legislation.js (TAB_DESCS in src/js/70-render.js gives all four sections the same). The place chosen in the Show menu (or on the map) is shared by all four. -->
       <div id="legislationArea">
         <!-- The toolbar sticks at the top of the window, and the topic chips and the search bar stick under it, in every section (the owner's request, 2026-11-18: the topics belong to the sticky bar); all three scroll
              with the page on a phone and on a short window (src/styles/legislation.css, #legSticky, #legTopicsBar and #legFilters). -->
@@ -18,8 +18,7 @@
             <div class="pol-subview-toggle" id="govSwitch" role="group" aria-label="Section of Government action">
               <button class="pol-subview-btn" type="button" id="govSwitchLegislation" data-gov="legislation" aria-pressed="false">Legislation</button>
               <button class="pol-subview-btn" type="button" id="govSwitchOrders" data-gov="orders" aria-pressed="false">Executive orders</button>
-              <button class="pol-subview-btn" type="button" id="govSwitchEnforcement" data-gov="enforcement" aria-pressed="false">Enforcement</button>
-              <button class="pol-subview-btn" type="button" id="govSwitchCases" data-gov="cases" aria-pressed="false">Cases</button>
+              <button class="pol-subview-btn" type="button" id="govSwitchEnforcement" data-gov="enforcement" aria-pressed="false">Enforcement and cases</button>
               <button class="pol-subview-btn" type="button" id="govSwitchAll" data-gov="all" aria-pressed="false">All</button>
             </div>
             <div class="leg-select-pair" id="legShowPair">
@@ -37,7 +36,7 @@
             <button class="reset-btn leg-reset" type="button" id="legReset" title="Reset the jurisdiction, every filter in every section and the order, and return to Legislation"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-15.5-2m-.5-4v4h4"/><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4"/></svg><span id="legResetText">Reset all</span></button>
           </div>
         </div>
-        <!-- The topic chips, always showing and sticking with the toolbar and the search bar: the bills' own on Legislation (#legTopicPills) and the lists' on Executive orders, Enforcement and Cases (#enfTopicPills). There was a note under the
+        <!-- The topic chips, always showing and sticking with the toolbar and the search bar: the bills' own on Legislation (#legTopicPills) and the lists' on Executive orders and Enforcement and cases (#enfTopicPills). There was a note under the
              bills' chips that said what a topic is and how many bills have none; the owner had it taken out on 2026-11-18 (the rule is in docs/legislation-sources.md, and the About page says it in a sentence). -->
         <div class="leg-topics controls" id="legTopicsBar">
           <div class="pill-row gov-leg-only" id="legTopicPills" role="group" aria-label="Filter by topic"></div>
@@ -52,11 +51,11 @@
             </div>
             <div class="search-wrap gov-lists-only" id="enfSearchWrap">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input type="search" id="enfSearch" placeholder="Search the enforcement actions…" aria-label="Search the enforcement actions" autocomplete="off">
+              <input type="search" id="enfSearch" placeholder="Search the enforcement actions and key cases…" aria-label="Search the enforcement actions and key cases" autocomplete="off">
             </div>
             <span class="ctl-pair gov-lists-only" id="enfSortPair">
               <label class="ctl-label" for="enfSort">Sort</label>
-              <select id="enfSort" aria-label="Sort the enforcement actions">
+              <select id="enfSort" aria-label="Sort the enforcement actions and key cases">
                 <option value="recent" selected>Most recent</option>
                 <option value="oldest">Oldest</option>
                 <option value="jurisdiction">Jurisdiction</option>
@@ -132,11 +131,11 @@
           <p class="leg-source" id="legBillsNote"></p>
           <nav class="pager" id="legBillsPager" hidden></nav>
         </section>
-        <!-- ── EXECUTIVE ORDERS', ENFORCEMENT and CASES' list ── One area serves all three: the open view (orders, enforcement or cases) says which kind of row is listed: the enforcement actions and key cases of data/legislation-actions.js (a file tools/actions.py generates from the Google Sheet's `enforcement` and `cases` tabs: the row format is at its top, the rules for filling a row in
-             are in content/README.md) and the executive orders of data/executive-orders.js (a file tools/orders.py generates every day from the Federal Register, with nothing from the Sheet); src/js/55-enforcement.js draws it. Until the data has a row of the kind this is a placeholder: the one note below (the masthead above is the tab's, the same in every section),
-             and the lists' own controls above are hidden. The first row of the kind hides the note and shows #enfLive. -->
+        <!-- ── EXECUTIVE ORDERS' and ENFORCEMENT AND CASES' list ── One area serves both: the open view (orders or enforcement) says which list is shown: the enforcement actions and key cases of data/legislation-actions.js, one list (a file tools/actions.py generates from the `actions` tab of the Google Sheet: the row format is at its top, the rules for filling a row in
+             are in content/README.md) and the executive orders of data/executive-orders.js (a file tools/orders.py generates every day from the Federal Register, with nothing from the Sheet); src/js/55-enforcement.js draws it. Until the data has a row of the list's kinds this is a placeholder: the one note below (the masthead above is the tab's, the same in every section),
+             and the lists' own controls above are hidden. The first row of one of them hides the note and shows #enfLive. -->
         <div id="enforcementArea">
-          <p class="placeholder-note" id="enfPlaceholder"><span class="placeholder-note-label">Placeholder</span>Nothing is here yet. <span id="enfPlaceholderWhat">Enforcement actions</span> will be listed here. For now, the bills are in <a href="#legislation">Legislation</a>.</p>
+          <p class="placeholder-note" id="enfPlaceholder"><span class="placeholder-note-label">Placeholder</span>Nothing is here yet. <span id="enfPlaceholderWhat">Enforcement actions and key cases</span> will be listed here. For now, the bills are in <a href="#legislation">Legislation</a>.</p>
           <div id="enfLive" hidden>
             <!-- The lists, each with its own count, its table, the note under the table (ENF_NOTE) and its pager: src/js/55-enforcement.js writes them here. A note sits under its table and above the divider that starts the pager (the owner, 2026-11-18). -->
             <div id="enfLists"></div>
