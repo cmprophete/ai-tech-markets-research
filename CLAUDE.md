@@ -36,7 +36,7 @@ when you did not mean it, restore it before anyone commits (the CSV whole; in
 is hand-edited). If a merge conflicts in them, take `main`'s copy of the research
 list and keep the branch's other edits. Policy-card wording has one writer too, the
 policy author (the verbatim rule below). **The key cases and the enforcement actions work the same way:** the Sheet's `actions` tab is the master (a court in
-`who acted` lists a row under Cases, anyone else under Enforcement), and the same daily sync (the second step of `research-sync.yml`, through `tools/actions.py`) is the only
+`who acted` makes a row a key case, anyone else an enforcement action, and the two are listed together in one section, Enforcement and cases), and the same daily sync (the second step of `research-sync.yml`, through `tools/actions.py`) is the only
 writer of `content/actions.csv` and `data/legislation-actions.js`, so a branch never commits those two, a row
 reaches the site only when its `status` is `approved`, and `python3 tools/actions.py check` (safe anywhere) fails on a hand edit. **The executive orders have no Sheet tab at all:** `tools/orders.py` reads them every day, the President's from the Federal Register and four governors' (California,
 Illinois, Missouri, New York) from each state's own pages through `tools/state_orders.py` (the third step of `research-sync.yml`; no key, nothing to set up) and is the only writer of `data/executive-orders.js`, so a branch never commits it;
@@ -118,11 +118,11 @@ browser against a local server) over reasoning about whether it would work.
   adding a tab also means its button in `src/views/10-header.html`, its area in
   `src/views/`, its show/hide rule in `src/styles/policy.css`, and the view lists
   in `setView()`. The Government action tab is a worked example of all of these: one
-  nav tab (labelled Enforcement and Legislation) with five sections (Legislation, Executive orders, Enforcement, Cases, All; the tab opens on Legislation), each a view of its own switched in the toolbar. The five
+  nav tab (labelled Enforcement and Legislation) with four sections (Legislation, Executive orders, Enforcement and cases, All; the tab opens on Legislation), each a view of its own switched in the toolbar. The four
   share one area, toolbar, chips, search and map (`60-legislation.html`, `60-legislation.js`,
   `legislation.css`; a control or a list that belongs to some of the sections carries
-  `gov-leg-only`, `gov-lists-only` or `gov-all-only`, shown by `policy.css`), Executive orders, Enforcement and Cases share
-  one list and script (`55-enforcement.js`), and the Brief tab (view key `agenda`: `40-agenda.html`, `35-agenda.js`, `agenda.css`) is the
+  `gov-leg-only`, `gov-lists-only` or `gov-all-only`, shown by `policy.css`), Executive orders and Enforcement and cases share
+  one script (`55-enforcement.js`), a list each, and the Brief tab (view key `agenda`: `40-agenda.html`, `35-agenda.js`, `agenda.css`) is the
   example of a page drawn once, on first open, from a hand-maintained data file (`data/agenda-data.js`), with an address of its own for each
   section (`#brief/<id>`, a parameterised route in `40-router.js`, with `#agenda` kept as an alias).
 - Ordering is significant and lives in `src/index.template.html`: CSS cascade
