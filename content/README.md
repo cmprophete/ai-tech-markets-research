@@ -124,7 +124,7 @@ row of the Sheet.
 ## The actions tab (key cases and enforcement actions)
 
 The same Sheet has one more tab, **`actions`**: a row for each thing an agency, an attorney general or a court
-did about AI. It feeds the Enforcement and Cases sections of the Government action tab the same way the research
+did about AI. It feeds the Enforcement and cases section of the Government action tab the same way the research
 tab feeds Papers: the daily sync (`tools/actions.py`, the second step of `.github/workflows/research-sync.yml`)
 is the **only writer** of `data/legislation-actions.js` and of its snapshot `content/actions.csv`. Add, change,
 approve and archive rows **in the Sheet**; never edit those two files, and never commit a local `build`.
@@ -133,12 +133,13 @@ hand edit is caught. (Until 2026-12-08 the rows were on two tabs, `enforcement` 
 columns and a snapshot each. The tool still reads those two tabs when it is given their links, so the code and
 the Sheet can change on different days.)
 
-**Which section lists a row is worked out from `who acted`; there is no column for it.** A court (a name with
+**Which kind a row is worked out from `who acted`; there is no column for it.** A court (a name with
 "Court" or "Circuit" in it: `U.S. District Court, N.D. Cal.`, `U.S. Court of Appeals, 9th Cir.`) decided a
-case, and the row is listed under **Cases**; anyone else (an agency, an attorney general) took an action, and
-the row is listed under **Enforcement**. Write a court's full name: a name with no such word (`9th Cir.` on its
-own) is read as an agency and listed under Enforcement. `python3 tools/actions.py check` prints every row with
-its status and its section, and so does each sync's log, so a row in the wrong section is easy to see.
+case, and the row is a **key case**; anyone else (an agency, an attorney general) took an action, and
+the row is an **enforcement action**. Both are listed together in the one Enforcement and cases section
+(since 2026-12-09), each marked with its kind. Write a court's full name: a name with no such word (`9th Cir.` on its
+own) is read as an agency and listed as an enforcement action. `python3 tools/actions.py check` prints every row with
+its status and its kind (Cases or Enforcement), and so does each sync's log, so a row of the wrong kind is easy to see.
 
 The columns are read by header name (their order does not matter, and a title row above the header is skipped, as on the research tab):
 
@@ -146,7 +147,7 @@ The columns are read by header name (their order does not matter, and a title ro
 |---|---|
 | `status` | `under review`, `approved` or `archived`, from the dropdown. **Blank means under review.** Only `approved` rows are published, and only they are checked, so a row can be written over several days and nothing half-finished reaches the site. |
 | `date` | The date of the action or the ruling, as on the source page. |
-| `who acted` | The agency or attorney general, or the court: `Federal Trade Commission`, `Texas Attorney General`, `U.S. District Court, N.D. Cal.`. A court's full name is what lists the row under Cases (above). |
+| `who acted` | The agency or attorney general, or the court: `Federal Trade Commission`, `Texas Attorney General`, `U.S. District Court, N.D. Cal.`. A court's full name is what makes the row a key case (above). |
 | `jurisdiction` | `Federal`, or the state (also DC and Puerto Rico) whose attorney general acted or whose court decided. It decides where the row is listed. |
 | `matter` | What to call it, on one line: `FTC and Rite Aid`, `Mobley v. Workday`. |
 | `description` | One or two sentences in our own words: what was alleged or decided, and what was required. |
