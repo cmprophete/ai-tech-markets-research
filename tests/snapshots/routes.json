@@ -183,13 +183,13 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Enforcement view",
+    "announce": "Government action: Enforcement and cases view",
     "hash": "#enforcement"
   },
   "#cases": {
     "errors": [],
     "bodyClasses": [
-      "cases-view"
+      "enforcement-view"
     ],
     "nav": [
       "viewGovernment"
@@ -198,8 +198,8 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Cases view",
-    "hash": "#cases"
+    "announce": "Government action: Enforcement and cases view",
+    "hash": "#enforcement"
   },
   "#enforcement/federal": {
     "errors": [],
@@ -213,7 +213,7 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Enforcement view",
+    "announce": "Government action: Enforcement and cases view",
     "hash": "#enforcement/federal"
   },
   "#enforcement/texas": {
@@ -228,13 +228,13 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Enforcement view",
+    "announce": "Government action: Enforcement and cases view",
     "hash": "#enforcement/texas"
   },
   "#cases/texas": {
     "errors": [],
     "bodyClasses": [
-      "cases-view"
+      "enforcement-view"
     ],
     "nav": [
       "viewGovernment"
@@ -243,8 +243,8 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Cases view",
-    "hash": "#cases/texas"
+    "announce": "Government action: Enforcement and cases view",
+    "hash": "#enforcement/texas"
   },
   "#enforcement/nowhere": {
     "errors": [],
@@ -258,13 +258,13 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Enforcement view",
+    "announce": "Government action: Enforcement and cases view",
     "hash": "#enforcement"
   },
   "#cases/nowhere": {
     "errors": [],
     "bodyClasses": [
-      "cases-view"
+      "enforcement-view"
     ],
     "nav": [
       "viewGovernment"
@@ -273,8 +273,8 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Cases view",
-    "hash": "#cases"
+    "announce": "Government action: Enforcement and cases view",
+    "hash": "#enforcement"
   },
   "#solutions": {
     "errors": [],
@@ -458,13 +458,13 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Enforcement view",
+    "announce": "Government action: Enforcement and cases view",
     "hash": "#enforcement/states"
   },
   "#cases/states": {
     "errors": [],
     "bodyClasses": [
-      "cases-view"
+      "enforcement-view"
     ],
     "nav": [
       "viewGovernment"
@@ -473,8 +473,8 @@
       "viewGovernment"
     ],
     "panelLabelledBy": "viewGovernment",
-    "announce": "Government action: Cases view",
-    "hash": "#cases/states"
+    "announce": "Government action: Enforcement and cases view",
+    "hash": "#enforcement/states"
   },
   "#links": {
     "errors": [],
