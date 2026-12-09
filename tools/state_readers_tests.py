@@ -202,7 +202,14 @@ def test_alaska(t):
     t.raises(lambda: t.read('AK', _ak_site([{'id': 1}])), 'lacks', 'Alaska: a post with a field missing stops the read')
     t.raises(lambda: t.read('AK', _ak_site([])), 'no administrative order', 'Alaska: no orders at all stops the read')
     t.raises(lambda: t.read('AK', _Site({Alaska().url(1): '<html>blocked</html>'})), 'did not send JSON', 'Alaska: a page that is not JSON stops the read')
-    t.raises(lambda: t.read('AK', _ak_site([posts[0], dict(posts[0], id=99)])), 'same number', 'Alaska: two orders with one number stop the read')
+    # one order posted twice is one order; any other clash of numbers still stops the read
+    twin = dict(posts[0], id=99, link='https://gov.alaska.gov/admin-orders/administrative-order-no-364-2/')
+    t.expect(t.read('AK', _ak_site([posts[0], twin]))[0]['orders'] == 1, 'Alaska: two posts with one number, one day and one text are one order, listed once')
+    bare = _ak_post(13, '2026-10-05', '365', ai[1:], slug='administrative-order-no-365-2')           # the same order without its heading line
+    rec4, rows4 = t.read('AK', _ak_site([bare, posts[1]]))
+    t.expect(rec4['orders'] == 1 and [r['id'] for r in rows4] == ['eo-ak-365'] and rows4[0]['url'].endswith('/administrative-order-no-365/'), 'Alaska: of two copies of one order the fuller one (with its heading line) is the one listed')
+    t.raises(lambda: t.read('AK', _ak_site([posts[0], dict(twin, date='2026-09-22T10:00:00')])), 'same number', 'Alaska: two posts with one number on different days stop the read')
+    t.raises(lambda: t.read('AK', _ak_site([posts[0], dict(twin, content={'rendered': '<p>' + 'An entirely different order. ' * 6 + '</p>'})])), 'same number', 'Alaska: two posts with one number and different texts stop the read')
     t.expect(t.read('AK', _ak_site([_ak_post(11, '2018-12-31', '300', plain), posts[0]]))[0]['orders'] == 1, 'Alaska: an order signed before 2019 is not read')
 
 
