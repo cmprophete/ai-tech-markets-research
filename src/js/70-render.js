@@ -20,7 +20,7 @@
       buildPolicyView();
       return;
     }
-    // About is static markup, the Brief (view key agenda) is drawn once by its own script (35-agenda.js; setView calls buildAgenda), Executive orders, Enforcement and Cases are drawn by theirs (55-enforcement.js) and Legislation and All by theirs (60-legislation.js): there is nothing to build here.
+    // About is static markup, the Brief (view key agenda) is drawn once by its own script (35-agenda.js; setView calls buildAgenda), Executive orders and Enforcement and cases are drawn by theirs (55-enforcement.js) and Legislation and All by theirs (60-legislation.js): there is nothing to build here.
     if (activeView === 'about' || activeView === 'agenda' || enfIsList() || activeView === 'legislation' || activeView === 'all') { return; }
 
     // ── Papers (cards) view ──
@@ -188,9 +188,9 @@
     // cannot go stale; it says "Coming soon." only if that file did not load.
     agenda: { lede: 'How do we make sure AI benefits everyone?', get text() { return agendaMasthead(); }, get html() { return agendaMastheadHTML(); } },
   };
-  // The Government action tab has ONE masthead for its five sections (the owner, 2026-11-18: "There shouldn't be a different header and blurb for each view"): the tab's question and standfirst, said from everything it
+  // The Government action tab has ONE masthead for its four sections (the owner, 2026-11-18: "There shouldn't be a different header and blurb for each view"): the tab's question and standfirst, said from everything it
   // holds (govLede() and govMasthead() in 60-legislation.js), so it cannot go stale and does not change when the switch does.
-  TAB_DESCS.all = TAB_DESCS.legislation = TAB_DESCS.orders = TAB_DESCS.enforcement = TAB_DESCS.cases = { get lede() { return govLede(); }, get text() { return govMasthead(); } };
+  TAB_DESCS.all = TAB_DESCS.legislation = TAB_DESCS.orders = TAB_DESCS.enforcement = { get lede() { return govLede(); }, get text() { return govMasthead(); } };
   /* Counts quoted in copy are computed from the data they describe, never typed. spellNumber() is the house style (small
      numbers in words; 100 and over fall back to digits). policyMapCounts() applies the rule buildPolicyView() draws the
      map by, so the masthead cannot disagree with the page: a policy is listed when its category maps to one of the
@@ -236,11 +236,11 @@
     if (t) { if (typeof desc.html === 'string') t.innerHTML = desc.html; else t.textContent = desc.text; }
   }
 
-  // Government action is one nav tab for its five sections (GOV_VIEWS), so all five map to it; the tab opens the section that was open last (govLast), Legislation at first (the owner, 2026-11-24: "Have legislation be the default view for the government action page"; it was All from 2026-11-18).
+  // Government action is one nav tab for its four sections (GOV_VIEWS), so all four map to it; the tab opens the section that was open last (govLast), Legislation at first (the owner, 2026-11-24: "Have legislation be the default view for the government action page"; it was All from 2026-11-18).
   // GOV_DEFAULT is that first section (60-legislation.js, which runs first and also uses it: the Reset button puts the tab back to it, since Reset is "how the tab opens").
-  const GOV_VIEWS = ['legislation', 'orders', 'enforcement', 'cases', 'all'];   // the switch's order (the owner, 2026-11-23: Legislation, Enforcement, Cases, then All; Executive orders went in second, after the bills, on 2026-12-03; the tab opens on Legislation, govLast below)
+  const GOV_VIEWS = ['legislation', 'orders', 'enforcement', 'all'];   // the switch's order (the owner, 2026-11-23: Legislation, Enforcement, Cases, then All; Executive orders went in second, after the bills, on 2026-12-03; Enforcement and Cases became one section on 2026-12-09; the tab opens on Legislation, govLast below)
   let govLast = GOV_DEFAULT;
-  const VIEW_TAB_IDS = { cards: 'viewCards', 'fact-bank': 'viewFactBank', agenda: 'viewAgenda', policy: 'viewPolicy', all: 'viewGovernment', legislation: 'viewGovernment', enforcement: 'viewGovernment', cases: 'viewGovernment', orders: 'viewGovernment', about: 'homeTitleLink' };
+  const VIEW_TAB_IDS = { cards: 'viewCards', 'fact-bank': 'viewFactBank', agenda: 'viewAgenda', policy: 'viewPolicy', all: 'viewGovernment', legislation: 'viewGovernment', enforcement: 'viewGovernment', orders: 'viewGovernment', about: 'homeTitleLink' };
 
   function setView(view) {
     activeView = view;
@@ -258,17 +258,16 @@
     document.body.classList.toggle('about-view',    view === 'about');
     document.body.classList.toggle('agenda-view',   view === 'agenda');
     document.body.classList.toggle('enforcement-view', view === 'enforcement');
-    document.body.classList.toggle('cases-view', view === 'cases');
     document.body.classList.toggle('orders-view', view === 'orders');
     document.body.classList.toggle('legislation-view', view === 'legislation');
     document.body.classList.toggle('all-view', view === 'all');
-    if (GOV_VIEWS.includes(view)) govLast = view;   // (the body keeps exactly one -view class, which the tests read: the switch is shown by the five section classes, in policy.css)
+    if (GOV_VIEWS.includes(view)) govLast = view;   // (the body keeps exactly one -view class, which the tests read: the switch is shown by the four section classes, in policy.css)
     document.querySelectorAll('#govSwitch [data-gov]').forEach(b => { const on = b.dataset.gov === view; b.classList.toggle('active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
     document.body.classList.toggle('fact-bank-view',   view === 'fact-bank');
     if (view === 'fact-bank' && typeof initFactBank === 'function') initFactBank();
     if (view === 'agenda' && typeof buildAgenda === 'function') buildAgenda();   // Becky Chao's brief: drawn once, on first open (35-agenda.js)
-    // The five sections of Government action share the toolbar, the map and the card (the map is shaded from the open section's rows, and the card holds that section's own data; the bills are a file of their own,
-    // fetched the first time any of the five opens).
+    // The four sections of Government action share the toolbar, the map and the card (the map is shaded from the open section's rows, and the card holds that section's own data; the bills are a file of their own,
+    // fetched the first time any of the four opens).
     if (GOV_VIEWS.includes(view)) {
       if (typeof legLoadBills === 'function') legLoadBills();
       if (typeof govViewChanged === 'function') govViewChanged();   // the Show menu's Federal entry and the map's bars follow the section
@@ -282,7 +281,7 @@
     if (ann) {
       // Must match the tabs' accessible names in src/views/10-header.html (the visible label, plus an aria-label
       // where the tab needs its group to make sense): this is what a screen reader announces on a view change.
-      const names = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement', cases: 'Government action: Cases', orders: 'Government action: Executive orders', about: 'About' };
+      const names = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement and cases', orders: 'Government action: Executive orders', about: 'About' };
       ann.textContent = (names[view] || view) + ' view';
     }
     setHash(currentRoute());
@@ -292,12 +291,12 @@
      had to be edited in lockstep with the markup; now adding a view button is
      a data-view attribute and a VIEWS row in 40-router.js. */
   document.addEventListener('click', e => {
-    // The switch under the masthead of Government action: its five buttons are views of their own.
+    // The switch under the masthead of Government action: its four buttons are views of their own.
     const sec = e.target.closest('#govSwitch [data-gov]');
     if (sec) { setView(sec.dataset.gov); return; }
     const btn = e.target.closest('.header-nav-btn[data-view]');
     if (!btn) return;
-    // The one nav tab for the five sections opens the section that was open last.
+    // The one nav tab for the four sections opens the section that was open last.
     const view = btn.dataset.view === 'government' ? govLast : btn.dataset.view;
     if (view === 'fact-bank') clearFactBankLink();
     if (view === 'cards') clearPapersLink();
