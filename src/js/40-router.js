@@ -2,12 +2,12 @@
      One place that knows how location.hash and app state map onto each other.
 
      Routes
-       #about #papers #fact-bank #policy #all #legislation #orders #enforcement #cases
+       #about #papers #fact-bank #policy #all #legislation #orders #enforcement
                                                ... the flat views, in VIEWS below
-                                                   (#all, #legislation, #orders, #enforcement and #cases are the five sections of the one Government action tab)
+                                                   (#all, #legislation, #orders and #enforcement are the four sections of the one Government action tab; #cases, the address of Cases before 2026-12-09, is an alias of #enforcement)
                                                    (#sources, #research and #changelog are retired
                                                    aliases of #papers, and #solutions of #policy)
-       #policy/<policy-id> #entry/<entry-id> #fact-bank/<paper-id> #orders/<place> #enforcement/<place> #cases/<place> #all/topic/<topic-id> #brief/<section> #links #links/<policy-id> #compare #compare/<policy-a>/<policy-b>
+       #policy/<policy-id> #entry/<entry-id> #fact-bank/<paper-id> #orders/<place> #enforcement/<place> (and #cases/<place>, which lands on #enforcement/<place>) #all/topic/<topic-id> #brief/<section> #links #links/<policy-id> #compare #compare/<policy-a>/<policy-b>
                                                ... parameterised (a place is federal, states (every state at once) or a state's name: #enforcement/texas; #all/topic/bias is All with that one topic chip pressed and nothing else
                                                    chosen, the link a policy card's Government action section gives (65-policy-gov.js), and an id that is no topic opens All as #all; a section of the Brief is a pathway, an idea
                                                    or sources: #brief/workers; the tab was called Agenda until 2026-11-19, and #agenda and #agenda/<section> still land on it;
@@ -59,13 +59,13 @@
     // Retired tab, merged into Policy. Kept so old links land on a real view;
     // `alias` has applyHashRoute rewrite the address bar to the canonical route.
     solutions:          { view: 'policy', alias: true, after: showPolicyAll },
-    // Government action is ONE tab with five sections (since 2026-11-17; Enforcement and Legislation were two tabs of a group before that; All, which holds everything, was added on 2026-11-18), each a view of its own with an address of its own,
+    // Government action is ONE tab with four sections (since 2026-11-17, with five until 2026-12-09, when Enforcement and Cases became one; Enforcement and Legislation were two tabs of a group before that; All, which holds everything, was added on 2026-11-18), each a view of its own with an address of its own,
     // and the nav tab for all of them is #viewGovernment (setView in 70-render.js marks it, and the switch under the masthead moves between them). `legislation` is the map and the bills and keeps the
-    // route it has always had (it was in the Policy group until 2026-11-12); `enforcement` and `cases` are kinds of row in data/legislation-actions.js and `orders` are the rows of data/executive-orders.js, read every day from the Federal Register (55-enforcement.js; orders was added 2026-12-03).
+    // route it has always had (it was in the Policy group until 2026-11-12); `enforcement` is the enforcement actions and the key cases, kinds of row in data/legislation-actions.js listed together (the owner, 2026-12-09), and `orders` are the rows of data/executive-orders.js, read every day from the Federal Register (55-enforcement.js; orders was added 2026-12-03).
     all:                { view: 'all', enter: govClearTopics },   // everything at once: the bills, the executive orders, the key cases and the enforcement actions; its address names the topic chosen (#all/topic/<id>, below), so a plain #all means none is
     legislation:        { view: 'legislation' },
     enforcement:        { view: 'enforcement' },
-    cases:              { view: 'cases' },
+    cases:              { view: 'enforcement', alias: true },   // the cases' own section until 2026-12-09, when it was joined to Enforcement: a link to it (also #cases/<place>, below) lands on Enforcement and cases, and the address bar is rewritten
     orders:             { view: 'orders' },   // the executive orders about AI, the President's and the governors' of every state read: data/executive-orders.js, written every day from the Federal Register and the states' own pages (no Sheet tab)
   };
   // Reverse map, for currentRoute(). First key wins, so `papers` is the canonical name of the
@@ -89,7 +89,7 @@
 
   // The canonical route for the current view state (modal-free).
   function currentRoute() {
-    // The address of Executive orders, of Enforcement and of Cases carries the place they are showing, which they share with Legislation (enfRoute in 55-enforcement.js).
+    // The address of Executive orders and of Enforcement and cases carries the place they are showing, which they share with Legislation (enfRoute in 55-enforcement.js).
     if (enfIsList()) return enfRoute();
     // The Landscape on Compare carries the pair on screen (polCmpRoute in 30-policy-compare.js); its other two views are the tab's own address.
     if (activeView === 'policy' && polViewMode === 'compare') return polCmpRoute();
@@ -122,11 +122,13 @@
       }
 
       // ── parameterised ─────────────────────────────────────────────────
-      // Executive orders, Enforcement or Cases on a place (a link in the map's card): the place is the one the sections share, so it is set here and the view switch draws the section. A place that is not
-      // one, a stale or mistyped link, shows every jurisdiction, and the address bar is rewritten to say so (setHash is off while a route is applied).
-      if (enfIsList(head) && tail) {
+      // Executive orders or Enforcement and cases on a place (a link in the map's card): the place is the one the sections share, so it is set here and the view switch draws the section. A place that is not
+      // one, a stale or mistyped link, shows every jurisdiction, and the address bar is rewritten to say so (setHash is off while a route is applied). #cases/<place> was the cases' own address until 2026-12-09:
+      // it lands on the list they are in now, on the same place, and the address bar says #enforcement/<place>.
+      const listView = head === 'cases' ? 'enforcement' : head;
+      if (enfIsList(listView) && tail) {
         enfOpenPlace(tail);
-        setView(head);
+        setView(listView);
         history.replaceState(null, '', '#' + enfRoute());
         return true;
       }
