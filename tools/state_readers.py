@@ -221,11 +221,27 @@ class Alaska(Reader):
             page += 1
             if page > 10:
                 raise Problem('Alaska: more pages of orders than this expects (10)')
-        if len({s['number'] for s in stubs}) != len(stubs):
-            raise Problem('Alaska: two orders carry the same number')
+        stubs = self.one_post_each(stubs)
         if not stubs:
             raise Problem('Alaska: no administrative order was found')
         return stubs
+
+    @staticmethod
+    def one_post_each(stubs):
+        """One order can be posted twice: on 2026-12-08 the Governor's site held two posts for Administrative Order No. 342, both dated 2023-01-09, the second (post 22660) the first's text
+        without its heading line and its signature, and the check for a repeated number stopped the whole state's read. Posts with one number, one day and one text (ignoring spaces, the
+        shorter inside the longer) are that one order, and it is listed once, as the fuller copy (the longer text, then the lower post id). Two posts that share a number but not a day, or not a
+        text, still stop the read, because then nothing says which of them is the order."""
+        def squash(s):
+            return re.sub(r'\s+', '', s['text'])
+        kept = {}
+        for s in sorted(stubs, key=lambda s: (-len(squash(s)), s['id'])):
+            first = kept.get(s['number'])
+            if first is None:
+                kept[s['number']] = s
+            elif first['date'] != s['date'] or squash(s) not in squash(first):
+                raise Problem('Alaska: two orders carry the same number')
+        return [s for s in stubs if kept[s['number']] is s]
 
     def key(self, s):
         n = int(s['number'].split()[0])
