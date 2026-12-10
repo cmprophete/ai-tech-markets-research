@@ -4668,6 +4668,55 @@ const accessibilityTests = async () => {
     const pickers = [...cmp.d.querySelectorAll('#polCmpA, #polCmpB'), ...lnk.d.querySelectorAll('#polLinksPick')];
     ok('the Compare pair of menus and the Links "Start from" menu sit in a filter bar, so they get the same edge', pickers.length === 3 && pickers.every(p => p.matches('.controls select')), `${pickers.length} pickers`);
   }
+
+  // the map's shades and outlines (legislation.css): the owner chose them from a sketch on 2026-12-09 (WCAG 1.4.11; the three palest shades were 1.16:1 and 1.32:1 apart, and the outline of a state with no bills 1.39:1)
+  {
+    const { d } = load('index.html', '#about');
+    const css = [...d.querySelectorAll('style')].map(el => el.textContent).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const val = name => { const m = new RegExp('--' + name + ':\\s*([^;]+);').exec(css); return m ? m[1].trim() : ''; };
+    const hx = n => ('0' + Math.round(n).toString(16)).slice(-2);
+    // a token's colour as the page draws it: a hex, another token, or a mix of two colours in sRGB (what colour-mix() makes), so a changed palette is measured too
+    const colour = v => {
+      let m = /^#([0-9a-f]{6})$/i.exec(v);
+      if (m) return '#' + m[1].toLowerCase();
+      if ((m = /^var\(--([\w-]+)\)$/.exec(v))) return colour(val(m[1]));
+      if ((m = /^color-mix\(in srgb,\s*(var\(--[\w-]+\)|#[0-9a-f]{6})\s+([\d.]+)%,\s*(var\(--[\w-]+\)|#[0-9a-f]{6})\)$/i.exec(v))) {
+        const a = colour(m[1]), b = colour(m[3]), p = parseFloat(m[2]) / 100;
+        return a && b ? '#' + [1, 3, 5].map(i => hx(parseInt(a.slice(i, i + 2), 16) * p + parseInt(b.slice(i, i + 2), 16) * (1 - p))).join('') : '';
+      }
+      return '';
+    };
+    const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const f2 = x => x.toFixed(2);
+    const after = sel => { const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\s*\\{([^}]*)\\}').exec(css); return m ? m[1] : ''; };
+    const none = colour(val('leg-none')), b1 = colour(val('leg-map-b1')), b2 = colour(val('leg-map-b2')), b3 = colour(val('leg-b3'));
+    const page = colour(val('beige')), light = colour(val('light-beige')), ink = colour(val('headline')), edge = colour(val('leg-edge'));
+    const shades = [none, b1, b2, b3];
+    ok('the map has four shades, each darker than the one before', shades.every(Boolean) && shades.every((c, i) => !i || lum(shades[i - 1]) > lum(c)), shades.join(' '));
+    const steps = [ratio(none, b1), ratio(b1, b2), ratio(b2, b3)];
+    ok('neighbouring shades are at least 1.5:1 apart (they were 1.16:1, 1.32:1 and 3.37:1; the sketch the owner chose has 1.66, 1.60 and 1.96)', steps.every(s => s >= 1.5), steps.map(f2).join(' / '));
+    ok('a state with one or two bills stands out from the page by at least 1.5:1 (it was 1.19:1)', ratio(b1, page) >= 1.5, `${f2(ratio(b1, page))}:1`);
+    const state = after('.leg-state'), width = parseFloat((/stroke-width:\s*([\d.]+)/.exec(state) || [])[1]);
+    ok('a state is outlined in --leg-edge, which is the slate of the search boxes, and the line is at least 1.2 map units wide (0.9 drew at half a pixel and looked paler than its colour)',
+       /stroke:\s*var\(--leg-edge\)/.test(state) && edge === colour(val('field-border')) && width >= 1.2, `${state.trim()} | edge ${edge}`);
+    ok('the slate outline clears 3:1 against the page and against the no-bills shade (the divider grey was 1.43:1 and 1.39:1)', ratio(edge, page) >= 3 && ratio(edge, none) >= 3, `${f2(ratio(edge, page))}:1 on the page, ${f2(ratio(edge, none))}:1 on the shade`);
+    const r1 = after('.leg-state.fill-b1'), r2 = after('.leg-state.fill-b2'), r3 = after('.leg-state.fill-b3');
+    ok('the palest bill shade keeps the slate outline and the two darker shades are outlined in the light beige (the slate is only 1.2:1 and 1.7:1 from them)',
+       !/stroke/.test(r1) && /stroke:\s*var\(--light-beige\)/.test(r2) && /stroke:\s*var\(--light-beige\)/.test(r3), [r1, r2, r3].map(s => s.trim()).join(' | '));
+    ok('the light beige outline stands off the middle shade by 2.9:1 or more and off the darkest by 4.5:1 or more, so two dark neighbours read as two shapes', ratio(light, b2) >= 2.9 && ratio(light, b3) >= 4.5, `${f2(ratio(light, b2))}:1 and ${f2(ratio(light, b3))}:1`);
+    const fillIn = (sel, prop) => (new RegExp(prop + ':\\s*var\\(--([\\w-]+)\\)').exec(after(sel)) || [])[1];
+    const byState = [1, 2, 3].map(n => fillIn(`.leg-state.fill-b${n}`, 'fill')), byKey = [1, 2, 3].map(n => fillIn(`.leg-swatch.fill-b${n}, .leg-tile.fill-b${n}`, 'background'));
+    ok('the states, the legend swatches and the small-state buttons draw each shade from the same token, and the two middle shades are the map\'s own, not the stats bar\'s', byState.join() === 'leg-map-b1,leg-map-b2,leg-b3' && byKey.join() === byState.join(), `${byState.join()} | ${byKey.join()}`);
+    const letters = Math.min(ratio(ink, none), ratio(ink, b1), ratio(ink, b2), ratio(light, b3));
+    ok('the small-state buttons keep dark letters on the three paler shades and light letters on the darkest, and the weakest of them clears 4.5:1 (4.67:1 on the middle shade; 12px letters are not large text)',
+       /color:\s*var\(--headline\)/.test(after('.leg-tile')) && /color:\s*var\(--light-beige\)/.test(after('.leg-tile.fill-b3')) && letters >= 4.5, `${f2(letters)}:1`);
+    // the stats bar under the Bills title and in a state's card shares the greens but not the map's new shades: its five stages have to keep getting darker, and the map's palest shade is darker than the committee green
+    const stage = n => colour(((new RegExp('\\.leg-stats \\[data-stage="' + n + '"\\]\\s*\\{\\s*background:\\s*([^;]+);').exec(css)) || [])[1] || '');
+    const stages = ['introduced', 'committee', 'one-chamber', 'both-chambers', 'enacted'].map(stage);
+    ok('the stats bar still gets darker stage by stage, introduced to enacted, and none of its rules takes a shade from the map\'s new tokens',
+       stages.every(Boolean) && stages.every((c, i) => !i || lum(stages[i - 1]) > lum(c)) && !/\.leg-stats[^{]*\{[^}]*--leg-map/.test(css), stages.join(' '));
+  }
 };
 
 /* ── lazy payload ───────────────────────────────────────────────────────────
