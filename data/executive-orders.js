@@ -33,7 +33,7 @@
      title     "Executive Order 14110: " and the title the Federal Register gives it
      what      where and when it was published: the Federal Register's volume and page, and the day
      outcome   its status, in the Office of the Federal Register's own words: what that Office has recorded a later order doing to it ("Revoked by Executive Order 14148 (January 20, 2025)",
-               "Amended by ..."), or "No revocation recorded" when it has recorded nothing. It is not a legal finding: whether a court has blocked an order is not in it (see Cases), and nor
+               "Amended by ..."), or "No revocation recorded" when it has recorded nothing. It is not a legal finding: whether a court has blocked an order is not in it (see Enforcement and cases), and nor
                is an order that ended by its own terms
      url       the order's entry on federalregister.gov
      inTitle   whether its title names AI
