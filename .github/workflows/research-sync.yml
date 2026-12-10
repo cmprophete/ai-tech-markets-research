@@ -81,6 +81,20 @@ name: Sync research from Google Sheet
 #   6. Repo Settings > General > Features: tick "Issues", and watch the repo's issues
 #      (Watch > Custom > Issues) so the report reaches you by email or in your
 #      notifications. This is the only setup the failure report needs.
+#
+# ── A PUSH OF SOMEONE ELSE'S WHILE IT RUNS ──
+# A run is long (about sixteen minutes on 2026-12-09, most of it the executive orders step), and the push
+# that ends it used to be a plain `git push`: anyone's push to main while the run was reading made it fail,
+# and everything the run had read was thrown away until the next one (run 131, on 2026-12-09, ended red
+# at this step, one second in, after pushes of the owner's had landed during it, and opened the issue
+# "Research sync failed"). Now, when the push is refused, the last step fetches main as it then is, puts
+# the sync's commit on top of it (`git rebase`), runs the checks CI runs on the five files this run
+# writes (`check` of research.py, actions.py and orders.py), and pushes again: four pushes at most, in
+# case another push lands in between. It stops, red and with nothing pushed, when
+# the rebase clashes (a hand edit landed on lines this run also rewrote: those files have one writer, this
+# sync, and in tracker-data.js only the RESEARCH_DATA array is its) or when a check fails with main's newer
+# commits underneath. Otherwise a push of yours during a run is fine. Whatever the step printed is kept in
+# a file and goes into the failure issue, like the other steps'.
 
 on:
   workflow_dispatch: {}            # manual "Run workflow" button
@@ -159,16 +173,45 @@ jobs:
       - name: Commit and push if anything changed
         id: push
         run: |
-          FILES="content/research.csv data/tracker-data.js content/actions.csv data/legislation-actions.js data/executive-orders.js"
-          if git diff --quiet -- $FILES; then
-            echo "No changes; nothing to commit."
-          else
-            git config user.name  "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add $FILES
-            git commit -m "Sync research, cases and enforcement from Google Sheet, executive orders from the Federal Register and the states"
-            git push
-          fi
+          # Kept in a file too, for the failure report below.
+          set -o pipefail
+          {
+            FILES="content/research.csv data/tracker-data.js content/actions.csv data/legislation-actions.js data/executive-orders.js"
+            if git diff --quiet -- $FILES; then
+              echo "No changes; nothing to commit."
+            else
+              git config user.name  "github-actions[bot]"
+              git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git add $FILES
+              git commit -m "Sync research, cases and enforcement from Google Sheet, executive orders from the Federal Register and the states"
+              # Someone else's push to main while this run was reading leaves main ahead of this commit, and a
+              # plain push is then refused. See "A PUSH OF SOMEONE ELSE'S WHILE IT RUNS" in this file's header.
+              pushed=no
+              for attempt in 1 2 3 4; do
+                if [ "$attempt" -gt 1 ]; then
+                  echo "::notice::The push was refused (usually because main moved while this run was reading). Putting this commit on top of main as it is now (try $attempt of 4)."
+                  git fetch origin main || continue
+                  if ! git rebase FETCH_HEAD; then
+                    git rebase --abort || true
+                    echo "::error::Rebasing onto main did not go through (the lines above say why). Most likely a hand edit landed on lines this run also rewrote. Nothing was pushed."
+                    exit 1
+                  fi
+                  if ! { python3 tools/research.py check && python3 tools/actions.py check && python3 tools/orders.py check; }; then
+                    echo "::error::With main's newer commits underneath, the files this run wrote no longer pass the check above. Nothing was pushed."
+                    exit 1
+                  fi
+                fi
+                if git push; then
+                  pushed=yes
+                  break
+                fi
+              done
+              if [ "$pushed" != yes ]; then
+                echo "::error::The push was refused four times (the lines above say why). Nothing was pushed."
+                exit 1
+              fi
+            fi
+          } 2>&1 | tee "$RUNNER_TEMP/push-sync.log"
 
       - name: End red if the actions tab pull or the executive orders read failed (any of its sources)
         if: steps.actions.outcome == 'failure' || steps.orders.outcome == 'failure'
@@ -201,6 +244,7 @@ jobs:
           log="$RUNNER_TEMP/research-sync.log"
           alog="$RUNNER_TEMP/actions-sync.log"
           olog="$RUNNER_TEMP/orders-sync.log"
+          plog="$RUNNER_TEMP/push-sync.log"
           body="$RUNNER_TEMP/issue-body.md"
           {
             if [ "$BUILD_OUTCOME" != "failure" ] && [ "$PUSH_OUTCOME" != "failure" ] && { [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; }; then
@@ -224,7 +268,17 @@ jobs:
               tail -n 40 "$log" | sed 's/^::error:://'
               echo '```'
             elif [ "$PUSH_OUTCOME" = "failure" ]; then
-              echo "The data was read and rebuilt, but committing or pushing the result failed. Open the run for the message."
+              echo "The data was read and rebuilt, but it was not pushed, so the site stays at the last good sync."
+              if [ -s "$plog" ]; then
+                echo
+                echo "What the push step printed (the last 40 lines):"
+                echo
+                echo '```'
+                tail -n 40 "$plog" | sed -e 's/^::error:://' -e 's/^::notice:://'
+                echo '```'
+              else
+                echo "Open the run for the message."
+              fi
             elif [ "$ACTIONS_OUTCOME" = "failure" ] || [ "$ORDERS_OUTCOME" = "failure" ]; then
               shown=0
               if [ "$ACTIONS_OUTCOME" = "failure" ] && [ -s "$alog" ]; then
@@ -251,7 +305,9 @@ jobs:
               echo "A step before the Sheet was read failed. Open the run for the message."
             fi
             echo
-            if [ "$ORDERS_OUTCOME" = "failure" ] && [ "$ACTIONS_OUTCOME" != "failure" ] && [ "$BUILD_OUTCOME" != "failure" ]; then
+            if [ "$PUSH_OUTCOME" = "failure" ]; then
+              echo "Nothing in the Sheet needs fixing for this. Start the sync again from the Actions tab (Run workflow): it reads everything again and pushes it. The next run that succeeds closes this issue."
+            elif [ "$ORDERS_OUTCOME" = "failure" ] && [ "$ACTIONS_OUTCOME" != "failure" ] && [ "$BUILD_OUTCOME" != "failure" ]; then
               echo "The executive orders are not in the Sheet, so there is no row to fix. If the message says a site could not be reached, start the sync again later from the Actions tab (Run workflow); a state that is not reached keeps its last good read and the other sources are written. If it says a state's page was not what the reader expects (the state has changed its website), or that the Federal Register sent something the tool did not trust, the tool refused to write that part and the list on the site is unchanged for it: the reader needs a fix (tools/state_orders.py holds California, Illinois, Missouri and New York, tools/state_readers.py the other fifteen). The next run that succeeds closes this issue."
             else
               echo "To fix it, correct the row the message names in the Google Sheet, then start the sync again from the Actions tab (Run workflow). The next run that succeeds closes this issue."
