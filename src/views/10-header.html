@@ -44,4 +44,7 @@
 </header>
 
 <div id="viewAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<!-- The status line for news that is not a view change: "Copied to the clipboard." after a Copy button (announce() in src/js/00-state.js writes it). The policy dialog has a line of its own, because aria-modal hides
+     everything outside a dialog from a screen reader, this one included. -->
+<div id="statusAnnounce" class="sr-only status-line" role="status" aria-live="polite" aria-atomic="true"></div>
 
