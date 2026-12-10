@@ -162,8 +162,10 @@
   #factBankArea .cwrap > .cinner { overflow: hidden; min-height: 0; }
   #factBankArea .details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s ease; }
   /* A collapsed card's details are only clipped to nothing, which left their links and the Copy button in the tab order and in a screen reader's view, with no focus ring anywhere to be seen (the accessibility audit,
-     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens. */
-  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
+     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens.
+     position:relative makes this box the containing block of anything absolutely positioned inside it, which is the one way overflow:hidden clips such a child: the hidden words of a card's "View Summary of <title>"
+     link (.sr-only) are one, and a collapsed card's content hangs below its row of no height, so the last card's hung below the page and added 150px of empty scroll under the Fact Bank (found in the browser, 2026-12-10). */
+  #factBankArea .details > .dinner { position: relative; overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
   #factBankArea .open > .details, #factBankArea .open .details { grid-template-rows: 1fr; }
   #factBankArea .open .details > .dinner { visibility: visible; transition-delay: 0s; }
 
@@ -473,7 +475,7 @@
      count the header's group-label spec, the tile title the body size in bold (14px, a step under the Papers card title, because three
      tiles share a row and 15.5px read as slightly too large here), the toggle one weight in both states. */
   .pol-cat-row-title {
-    display: flex; align-items: baseline; gap: 9px;
+    display: flex; align-items: baseline; gap: 9px; margin: 0;   /* margin: it is an h3 now (20-cite-export.js), and a heading's own margins would move the rows */
     font-family: var(--sans);
     font-size: 20px; font-weight: 700; letter-spacing: -0.01em;
     color: var(--headline); line-height: 1.2;
