@@ -158,8 +158,11 @@
     --surface:  var(--light-beige);
     --surface2: var(--beige);
     --border:   var(--divider);
+    /* The edge of a search box or a dropdown, and only of those. --divider is right for the hairlines of cards, tables and rules, which are decoration, but a control's edge has to be seen: WCAG 1.4.11 asks 3:1
+       and --divider is 1.43:1 on the page. This is 3.16:1 on the page and 3.49:1 on the field's fill (the owner chose it from a sketch of three, 2026-12-09, after the accessibility audit). */
+    --field-border: #8386a3;
     --text:     #3c4164;     /* Text Black */
-    --muted:    #6d7091;     /* warmed grey to sit in the family */
+    --muted:    #656887;     /* warmed grey to sit in the family. It was #6d7091, which was 4.08:1 on the About note and the table header strips and failed 4.5:1 on six of the eight backgrounds it sits on; this is 4.60:1 or better on all eight (the owner chose it from a sketch of three, 2026-12-09) */
     /* App emphasis/focus color. Set to Warm Navy (not the C3 Soft Green)
        for readability: navy has far stronger contrast on the light
        background, and it keeps green within ESP's ~15% accent budget.
@@ -436,12 +439,12 @@
   }
 
   input[type="search"] {
-    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    width: 100%; background: var(--surface); border: 1px solid var(--field-border);
     color: var(--text); border-radius: var(--r-ctl); padding: 7px 10px 7px 33px;
     font-size: 13px; outline: none; transition: border-color 0.18s;
   }
   input[type="search"]:focus { border-color: var(--accent); }
-  input[type="search"]::placeholder { color: var(--muted); }
+  input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
 
   .sr-only {
     position: absolute; width: 1px; height: 1px;
@@ -812,13 +815,17 @@
     position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
     color: var(--text); opacity: 0.55; pointer-events: none;
   }
+  /* The edge of a search box or a dropdown is --field-border, not the --divider of a card or a table rule: a control's edge has to be seen (WCAG 1.4.11, 3:1; it was 1.43:1 on the page, from the accessibility audit
+     of 2026-12-09, and the owner chose the colour from a sketch). The Papers, Fact Bank and Government action bars all get it from here, and the Compare and Links pickers too, as they are .controls blocks. */
   .controls input[type="search"] {
-    width: 100%; background: var(--light-beige); border: 1px solid var(--divider);
+    width: 100%; background: var(--light-beige); border: 1px solid var(--field-border);
     color: var(--text); border-radius: var(--r-ctl); padding: 8px 12px 8px 34px;
     font-size: 13.5px; outline: none; transition: border-color 0.18s; font-family: var(--sans);
   }
   .controls input[type="search"]:focus { border-color: var(--green); }
-  .controls input[type="search"]::placeholder { color: var(--text); opacity: 0.5; }
+  /* The hint is the muted grey at full strength. It was the text colour at half strength, 2.58:1 on the field and the faintest words on the site; this is 5.30:1. The opacity is set outright because Firefox
+     dims a placeholder on its own, and that would take it back down. */
+  .controls input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
   .controls select {
     /* native OS triangle suppressed; same chevron as every other control */
     appearance: none; -webkit-appearance: none;
@@ -827,7 +834,7 @@
     background-repeat: no-repeat;
     background-position: right 9px center;
     background-size: 12px 12px;
-    border: 1px solid var(--divider); color: var(--text);
+    border: 1px solid var(--field-border); color: var(--text);
     border-radius: var(--r-ctl); padding: 8px 28px 8px 10px; font-size: 13px; font-family: var(--sans);
     outline: none; cursor: pointer;
   }
@@ -863,7 +870,8 @@
   .controls .reset-btn:hover { background: var(--navy); color: var(--beige); }
   .controls .reset-btn.is-on { background: var(--navy); color: var(--beige); }
   .controls .reset-btn.is-on:hover { background: var(--headline); border-color: var(--headline); }
-  .controls .reset-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  /* A navy ring, as everywhere else: the green one it had was 2.32:1 against the page (the accessibility audit, 2026-12-09). The button keeps its own corners. */
+  .controls .reset-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-radius: var(--r-ctl); }
   /* The Papers and Fact Bank bars are now two or three rows tall (the filters are always showing), so on a phone and on a short window they scroll with the page instead of sticking, as the Government action bars do. */
   /* On a phone and on a short window nothing sticks: a toolbar, chips and search bar stacked would fill the window (the same rule as the Government action bars). */
   @media (max-width: 640px), (max-height: 760px) { #papersArea .bar-toolbar, #papersArea .bar-chips, #papersArea .bar-search, #factBankArea .bar-toolbar, #factBankArea .bar-chips, #factBankArea .bar-search { position: static; } }
@@ -1199,7 +1207,7 @@
   }
   .about-note strong { color: var(--text); font-weight: 600; }   /* semibold, as the other tabs' 13px labels */
   /* The same note in the gold of a caution, as the Fact Bank's pilot-release notice wears it (the gold rule and tint of a fact's "Take note").
-     Its text keeps the body colour: the muted grey of the plain note measures 4.0:1 on the gold, under the 4.5:1 that 13px text needs. */
+     Its text keeps the body colour: the muted grey of the plain note measured 4.0:1 on the gold, under the 4.5:1 that 13px text needs (the grey darkened on 2026-12-09 is 4.5:1 there, only just, so the body colour stays). */
   .about-note.warn { border-left-color: var(--gold); background: rgba(235,195,130,0.16); color: var(--text); }
   /* Each part ends by pointing at its tabs. The pill is the Fact Bank's (.act-btn in this file), value for value. */
   .about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
@@ -1257,8 +1265,11 @@
   #factBankArea .cwrap { display: grid; grid-template-rows: 1fr; }
   #factBankArea .cwrap > .cinner { overflow: hidden; min-height: 0; }
   #factBankArea .details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s ease; }
-  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; }
+  /* A collapsed card's details are only clipped to nothing, which left their links and the Copy button in the tab order and in a screen reader's view, with no focus ring anywhere to be seen (the accessibility audit,
+     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens. */
+  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
   #factBankArea .open > .details, #factBankArea .open .details { grid-template-rows: 1fr; }
+  #factBankArea .open .details > .dinner { visibility: visible; transition-delay: 0s; }
 
   /* ── SHARED CARD PIECES ── */
   #factBankArea .lbl-grot {
@@ -1326,10 +1337,11 @@
   }
   #factBankArea .act-btn:hover { background: var(--navy); color: var(--beige); }
   #factBankArea .act-btn.copied { background: var(--green); border-color: var(--green); color: var(--headline); }
+  /* The expand chevron is a button (80-fact-bank.js). The padding and the matching negative margin make a 24px target around the 12px chevron without moving it. */
   #factBankArea .expand-hint {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     font-family: var(--grot); font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em;
-    color: var(--purple); background: none; border: none; cursor: pointer; padding: 0;
+    color: var(--purple); background: none; border: none; cursor: pointer; padding: 6px; margin: -6px;
   }
   #factBankArea .expand-hint .chev { /* see .ui-chevron */ }
   #factBankArea .open .expand-hint .chev { transform: rotate(180deg); }
@@ -1518,6 +1530,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #factBankArea .details,
+    #factBankArea .details > .dinner,
     #factBankArea .expand-hint .chev { transition: none; }
     .ui-chevron { transition: none; }
   }
@@ -1593,8 +1606,10 @@
     gap: 10px;
     padding: 16px 20px 18px;
   }
+  /* The tile is a button (20-cite-export.js), so it takes the button reset: the full width of its grid cell, its text from the page rather than the browser's button type, and left-aligned. */
   .pol-cat-card {
     display: flex; align-items: flex-start; gap: 8px;
+    width: 100%; font: inherit; color: inherit; text-align: left;
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: 3px solid color-mix(in srgb, var(--cat-color, var(--border)) 45%, var(--border));
@@ -1602,11 +1617,14 @@
     padding: 11px 12px 11px 13px; cursor: pointer;
     transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
   }
-  .pol-cat-card:hover {
+  /* Keyboard parity with hover, as on the header tabs. */
+  .pol-cat-card:hover, .pol-cat-card:focus-visible {
     background: color-mix(in srgb, var(--cat-color, transparent) 8%, var(--surface));
     border-left-color: var(--cat-color, var(--accent));
     box-shadow: 0 2px 10px rgba(44,50,84,0.07);
   }
+  /* The page-wide focus rule (focus.css) squares every focused element's corners to the tag radius; the tile keeps its own, and the ring follows them. */
+  .pol-cat-card:focus-visible { border-radius: var(--r-card); }
   .pol-cat-card-title {
     flex: 1;
     font-family: 'Public Sans', sans-serif;
@@ -1634,14 +1652,14 @@
     align-self: center; color: var(--muted); opacity: 0.35;
     transition: opacity 0.15s, color 0.15s, transform 0.15s;
   }
-  .pol-cat-card:hover .pol-cat-card-arrow {
+  .pol-cat-card:hover .pol-cat-card-arrow, .pol-cat-card:focus-visible .pol-cat-card-arrow {
     opacity: 1;
     color: color-mix(in srgb, var(--cat-color, var(--accent)) 65%, var(--headline));
     transform: rotate(-90deg) translateY(3px);
   }
   @media (prefers-reduced-motion: reduce) {
     .pol-cat-card-arrow { transition: opacity 0.15s, color 0.15s; }
-    .pol-cat-card:hover .pol-cat-card-arrow { transform: rotate(-90deg); }
+    .pol-cat-card:hover .pol-cat-card-arrow, .pol-cat-card:focus-visible .pol-cat-card-arrow { transform: rotate(-90deg); }
   }
 
   /* ── Policy Map / Links sub-view toggle ──────────────────────
@@ -1686,7 +1704,7 @@
      neighbour again with the authors' reasons. A neighbour's outline says the same, solid or dashed, so the two kinds differ by shape and never by colour alone; the area is the dot before a title, which leaves
      the outline free for that one job. Type and surfaces are the other views': the shared filter bar's menu and pills (filterbar.css), Compare's policy name (20px bold, as the All view's area titles are) for the policy in the middle,
      the Map's policy tile (a bold title over its area) for a neighbour, the dialog's own label (15.5px bold, as Compare's row labels are) over each column and over the list of reasons, and the notes size (13px) for the reasons. The grey (--muted) is not used for anything that
-     is read: it is 4.3:1 on the beige. Where the three columns do not fit (a stage under 720px wide, set by the script, which also stops drawing the lines) they stack in the same reading order. */
+     is read: it was 4.3:1 on the beige (4.8:1 since it was darkened on 2026-12-09, but nothing here was moved onto it). Where the three columns do not fit (a stage under 720px wide, set by the script, which also stops drawing the lines) they stack in the same reading order. */
   .pol-links-wrap { padding: 12px 28px 50px; }
   .pol-links { display: flex; flex-direction: column; gap: 14px; }
   /* The path under the switch is the shared filter bar's block too, with the bar look turned off: it does not stick. */
@@ -1775,7 +1793,7 @@
     background: var(--surface2); border-top: 3px solid var(--cat-color, var(--border)); border-radius: var(--r-ctl);
   }
   .pol-cmp-corner-b { text-align: right; }
-  .pol-cmp-announce { font-family: var(--grot); font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); }   /* on the beige box --muted is 4.3:1; --text is 8.7:1 */
+  .pol-cmp-announce { font-family: var(--grot); font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); }   /* on the beige box --text is 8.7:1; --muted was 4.3:1 there (4.8:1 since 2026-12-09) */
   .pol-cmp-name-sm { font-family: var(--sans); font-size: 15.5px; font-weight: 700; color: var(--headline); line-height: 1.25; }
   .pol-cmp-areaname { font-size: 13px; color: var(--text); }
   /* The picture: a burst with a mark in it (VS for a competing pair, + for a pair that works well together), drawn in the site's palette (JS: polCmpClash), with what it means in words under it. It is decoration (aria-hidden); the ring's label, the caption and the reason line say it in words. */
@@ -1925,7 +1943,7 @@
     background-color: var(--light-beige);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c3254' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px;
-    border: 1px solid var(--divider); color: var(--text);
+    border: 1px solid var(--field-border); color: var(--text);
     border-radius: var(--r-ctl); padding: 8px 28px 8px 10px; font-size: 13px; font-family: var(--sans);
     outline: none; cursor: pointer; min-width: 190px;
     /* A fixed width, not the width of its longest option ("Federal (Congress, agencies and courts)", on All, made it 350px and pushed the checkbox to a second line): the owner asked to narrow it so the checkbox sits
@@ -2319,6 +2337,25 @@
     outline-offset: 2px;
   }
 
+  /* ── Focus on the navy band ─────────────────────────────────
+     The ring above is navy, so on the navy header it could not be seen: the site title showed no focus at all, and a tab showed only
+     a thin underline, the same cue as hover (the accessibility audit, 2026-12-09). On the band the ring is the band's own beige,
+     11:1 against it. The tab keeps its underline as well. */
+  .site-header h1 a:focus-visible { outline: 2px solid var(--beige); outline-offset: 3px; }
+  .header-nav-btn:focus-visible { outline: 2px solid var(--beige); outline-offset: 0; }
+
+  /* ── Focus in a field ───────────────────────────────────────
+     The search fields and the menus take their outline off (filterbar.css, cards.css, legislation.css) and mark focus by turning the
+     one pixel border green, 2.55:1 against the field: too faint to find with the keyboard (the audit, 2026-12-09). The ring is put back,
+     over the same green border, and the field keeps its own corners, which the page-wide rule above would square. A search field
+     shows the ring when it is clicked into as well: a browser always does that for a text field. */
+  .controls input[type="search"]:focus-visible,
+  input[type="search"]:focus-visible,
+  .controls select:focus-visible,
+  .leg-select:focus-visible {
+    outline: 2px solid var(--navy); outline-offset: 1px; border-radius: var(--r-ctl);
+  }
+
 </style>
 </head>
 <body>
@@ -2356,7 +2393,7 @@
   <div class="header-inner">
     <div class="header-brand">
       <div class="header-text">
-        <h1><a href="#about" id="homeTitleLink" aria-label="Home: about this site">AI Tracker: Research and Policy</a><span class="header-proto-tag" title="Work in progress — please do not cite or share these figures">Prototype</span></h1>
+        <h1><a href="#about" id="homeTitleLink">AI Tracker: Research and Policy</a><span class="header-proto-tag" title="Work in progress — please do not cite or share these figures">Prototype</span></h1>
         <div class="header-proto-note">Work in progress &mdash; please do not cite or share these figures.</div>
       </div>
     </div>
@@ -2865,6 +2902,41 @@
     area.style.setProperty('--bar-h', (top + mid + under).toFixed(2) + 'px');
     return top + mid + under;
   }
+  /* A control that takes keyboard focus must not end up under the bars stuck at the top of the window (the stacked filter bars of Papers, the Fact Bank and Government action, and the pinned source headers under them:
+     187 to 320px at 1024 x 768). The browser scrolls a newly focused element only until it is inside the window, and the stuck bars cover the top of the window, so Shift+Tab up a list left each card behind them with its focus ring
+     (the accessibility audit, 2026-12-09; WCAG 2.4.11, a 2.2 criterion). This looks at what is drawn over the focused element's top edge and, when that is a sticky block and not the element itself, scrolls up until the element
+     clears it. It reads the page as drawn, so it needs to know nothing about which bars exist or how tall they are, and it does nothing for a control inside a stuck bar.
+     CSS scroll-padding-top on the page is the obvious fix and was tried in Chrome (Fact Bank, 1744 x 1049) and rejected for two reasons: focusing the search box, which sits inside the stuck bar, then scrolled the page
+     956px (0px without it), and it adds to the scroll-margin-top that the jumps to a list already carry (filterbar.css), so the list landed 264px too low. */
+  function keepFocusClear(el) {
+    if (!el || el === document.body || typeof document.elementFromPoint !== 'function') return;
+    if (el.closest('[role="dialog"], dialog')) return;   // a dialog scrolls itself
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;   // not on screen: the browser's own scroll has put it elsewhere
+    const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 24), 0), window.innerWidth - 1);
+    let y = Math.max(r.top, 0) + 1, clear = null;
+    // The bars stack, each under the one before, so keep going down until what is drawn at that height is the element (or the page behind it) and not another sticky block.
+    for (let i = 0; i < 6; i++) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) break;
+      let s = hit;
+      while (s && s !== document.body && !(getComputedStyle(s).position === 'sticky' && !s.contains(el))) s = s.parentElement;
+      if (!s || s === document.body) break;
+      clear = s.getBoundingClientRect().bottom;
+      y = clear + 1;
+    }
+    if (clear === null) return;
+    const move = r.top - (clear + 8);   // negative: how far the page has to scroll up to bring the element's top 8px under the bars
+    if (move < 0 && -move < window.innerHeight) window.scrollBy(0, move);   // a move of a whole window or more means the element is a container the browser put there on purpose (a list taking focus after a page change)
+  }
+  // Only after a keyboard move: a click focuses without scrolling, and the page must not jump under the pointer. One frame later, because the browser does its own scroll to the focused element after the focus event.
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    let byKeyboard = true;
+    try { byKeyboard = el.matches(':focus-visible'); } catch (err) { /* an engine without :focus-visible: treat every focus as keyboard */ }
+    if (!byKeyboard || typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => { if (document.activeElement === el) keepFocusClear(el); });
+  });
   /* ── paging ───────────────────────────────────────────────────
      The two long lists, Papers and the Fact Bank, show at most PAGE_SIZE cards at a time, with a pager
      under the list. A page is built when it is opened, so a reader never loads the cards on the pages
@@ -3438,13 +3510,17 @@
           cards.className = 'pol-cat-row-cards';
 
           catPolicies.forEach(p => {
-            const card = document.createElement('div');
+            // A real button, not a div with a click listener: the tile opens a dialog, so a keyboard reader has to be able to tab to it and press Enter or Space, and a screen reader has to hear a button
+            // (the accessibility audit of 2026-12-09 found that none of these tiles could be reached without a mouse). A button holds phrasing content only, so its text is in spans; policy.css gives them the block layout the divs had.
+            const card = document.createElement('button');
+            card.type = 'button';
             card.className = 'pol-cat-card';
             // A policy the team features says so above its title: the Sheet's policy map tab marks it in its `featured` column (data/policy-map.js, see polIsFeatured).
             // The label is text in the tile, ahead of the title, so it is read with it.
             const flag = polIsFeatured(p) ? '<span class="pol-cat-card-flag">Featured</span>' : '';
-            card.innerHTML = `<div class="pol-cat-card-main">${flag}<div class="pol-cat-card-title">${p.title}</div></div><span class="ui-chevron sm right pol-cat-card-arrow" aria-hidden="true"></span>`;
-            card.addEventListener('click', () => openPolModal(p));
+            card.innerHTML = `<span class="pol-cat-card-main">${flag}<span class="pol-cat-card-title">${p.title}</span></span><span class="ui-chevron sm right pol-cat-card-arrow" aria-hidden="true"></span>`;
+            // The tile takes focus first: a click does not focus a button in Safari or in Firefox on a Mac, and the dialog hands focus back to whatever had it when it opened.
+            card.addEventListener('click', () => { card.focus({ preventScroll: true }); openPolModal(p); });
             cards.appendChild(card);
           });
 
@@ -6564,6 +6640,14 @@
      had to be edited in lockstep with the markup; now adding a view button is
      a data-view attribute and a VIEWS row in 40-router.js. */
   document.addEventListener('click', e => {
+    // The skip link moves focus to <main> and leaves the address alone. Left to the browser it would write #mainContent into the address bar, and a reload of that, or a copy of it, opens About
+    // (the router sends an address it does not know there). Found by the accessibility audit, 2026-12-09.
+    if (e.target.closest('.skip-link')) {
+      e.preventDefault();
+      const main = document.getElementById('mainContent');
+      if (main) main.focus();
+      return;
+    }
     // The switch under the masthead of Government action: its four buttons are views of their own.
     const sec = e.target.closest('#govSwitch [data-gov]');
     if (sec) { setView(sec.dataset.gov); return; }
@@ -6925,9 +7009,17 @@
     function sourceBandHTML(p, f) {
       return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
     }
+    /* What the expand button says to a screen reader: its purpose, then the start of the fact, so the fifty on a page can be told apart when a reader tabs from one to the next. */
+    function expandLabel(f) {
+      const t = String(f.fact == null ? '' : f.fact).replace(/\s+/g, ' ').trim();
+      return 'Details and sources: ' + (t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + '\u2026' : t);
+    }
     /* Card header, under the verbatim quote. Left: the category pills. Right: the two rating bars, stacked
        so they share a left edge and sit at the same x on every card; a reader can scan
-       down the column and compare the two ratings. Then the expand chevron. */
+       down the column and compare the two ratings. Then the expand chevron, which is the card's one button for the
+       keyboard and for a screen reader: the card is not a button itself, because it holds links and a button of its own
+       (the accessibility audit, 2026-12-09, found a button holding four controls, named by all of the card's text). A click
+       anywhere else on the card still opens it, for the mouse (handleCardEvents). */
     function headHTML(f, p) {
       return `<div class="fc-head">
         <div class="fc-head-main">
@@ -6937,7 +7029,7 @@
           <span class="fc-rate-lbl">Political noteworthiness</span>${barHTML(f.political, false)}
           <span class="fc-rate-lbl">Truth</span>${barHTML(f.truth, f.truth <= 2)}
         </div>
-        <span class="expand-hint"><span class="ui-chevron chev" aria-hidden="true"></span></span>
+        <button type="button" class="expand-hint" aria-expanded="false" aria-controls="kf-d-${esc(f.id)}" aria-label="${esc(expandLabel(f))}"><span class="ui-chevron chev" aria-hidden="true"></span></button>
       </div>`;
     }
     /* ── Composable detail pieces (assembled by factCardHTML) ── */
@@ -7012,7 +7104,7 @@
       const p = paperMap[f.paperId];
       return `
       <div class="cwrap" data-fid="${esc(f.id)}"><div class="cinner">
-        <article class="fact-card" id="kf-all-${esc(f.id)}" tabindex="0" role="button" aria-expanded="false">
+        <article class="fact-card" id="kf-all-${esc(f.id)}">
           ${sourceBandHTML(p, f)}
           ${leadQuoteHTML(f)}
           ${headHTML(f, p)}
@@ -7020,7 +7112,7 @@
             ${caveatHTML(f)}
             ${usageHTML(f)}
           </div>
-          <div class="details"><div class="dinner">
+          <div class="details" id="kf-d-${esc(f.id)}"><div class="dinner">
             <div class="fc-detail">
               ${ratingDescHTML(f)}
               ${contextDiscHTML(f)}
@@ -7167,7 +7259,8 @@
 
     function toggleCard(card) {
       const open = card.classList.toggle('open');
-      card.setAttribute('aria-expanded', String(open));
+      const btn = card.querySelector('.expand-hint');
+      if (btn) btn.setAttribute('aria-expanded', String(open));
       if (open) ensureContext();
     }
     function handleCardEvents(root) {
@@ -7185,14 +7278,9 @@
           return;
         }
         if (e.target.closest('a, select, input, summary')) return;
+        // A click anywhere else on the card opens it (and a click on the chevron button, which is the keyboard's way in: its Enter and Space arrive here as clicks).
         const card = e.target.closest('.fact-card');
         if (card) toggleCard(card);
-      });
-      root.addEventListener('keydown', e => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.fact-card')) {
-          e.preventDefault();
-          toggleCard(e.target);
-        }
       });
     }
 
