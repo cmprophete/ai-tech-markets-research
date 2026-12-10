@@ -24,7 +24,7 @@
     background-color: var(--light-beige);
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232c3254' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 9px center; background-size: 12px 12px;
-    border: 1px solid var(--divider); color: var(--text);
+    border: 1px solid var(--field-border); color: var(--text);
     border-radius: var(--r-ctl); padding: 8px 28px 8px 10px; font-size: 13px; font-family: var(--sans);
     outline: none; cursor: pointer; min-width: 190px;
     /* A fixed width, not the width of its longest option ("Federal (Congress, agencies and courts)", on All, made it 350px and pushed the checkbox to a second line): the owner asked to narrow it so the checkbox sits
