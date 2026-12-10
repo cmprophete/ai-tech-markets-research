@@ -9,3 +9,22 @@
     outline-offset: 2px;
   }
 
+  /* ── Focus on the navy band ─────────────────────────────────
+     The ring above is navy, so on the navy header it could not be seen: the site title showed no focus at all, and a tab showed only
+     a thin underline, the same cue as hover (the accessibility audit, 2026-12-09). On the band the ring is the band's own beige,
+     11:1 against it. The tab keeps its underline as well. */
+  .site-header h1 a:focus-visible { outline: 2px solid var(--beige); outline-offset: 3px; }
+  .header-nav-btn:focus-visible { outline: 2px solid var(--beige); outline-offset: 0; }
+
+  /* ── Focus in a field ───────────────────────────────────────
+     The search fields and the menus take their outline off (filterbar.css, cards.css, legislation.css) and mark focus by turning the
+     one pixel border green, 2.55:1 against the field: too faint to find with the keyboard (the audit, 2026-12-09). The ring is put back,
+     over the same green border, and the field keeps its own corners, which the page-wide rule above would square. A search field
+     shows the ring when it is clicked into as well: a browser always does that for a text field. */
+  .controls input[type="search"]:focus-visible,
+  input[type="search"]:focus-visible,
+  .controls select:focus-visible,
+  .leg-select:focus-visible {
+    outline: 2px solid var(--navy); outline-offset: 1px; border-radius: var(--r-ctl);
+  }
+
