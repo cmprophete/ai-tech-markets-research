@@ -103,7 +103,7 @@
   }
   .about-note strong { color: var(--text); font-weight: 600; }   /* semibold, as the other tabs' 13px labels */
   /* The same note in the gold of a caution, as the Fact Bank's pilot-release notice wears it (the gold rule and tint of a fact's "Take note").
-     Its text keeps the body colour: the muted grey of the plain note measures 4.0:1 on the gold, under the 4.5:1 that 13px text needs. */
+     Its text keeps the body colour: the muted grey of the plain note measured 4.0:1 on the gold, under the 4.5:1 that 13px text needs (the grey darkened on 2026-12-09 is 4.5:1 there, only just, so the body colour stays). */
   .about-note.warn { border-left-color: var(--gold); background: rgba(235,195,130,0.16); color: var(--text); }
   /* Each part ends by pointing at its tabs. The pill is the Fact Bank's (.act-btn in this file), value for value. */
   .about-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
@@ -161,8 +161,11 @@
   #factBankArea .cwrap { display: grid; grid-template-rows: 1fr; }
   #factBankArea .cwrap > .cinner { overflow: hidden; min-height: 0; }
   #factBankArea .details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s ease; }
-  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; }
+  /* A collapsed card's details are only clipped to nothing, which left their links and the Copy button in the tab order and in a screen reader's view, with no focus ring anywhere to be seen (the accessibility audit,
+     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens. */
+  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
   #factBankArea .open > .details, #factBankArea .open .details { grid-template-rows: 1fr; }
+  #factBankArea .open .details > .dinner { visibility: visible; transition-delay: 0s; }
 
   /* ── SHARED CARD PIECES ── */
   #factBankArea .lbl-grot {
@@ -230,10 +233,11 @@
   }
   #factBankArea .act-btn:hover { background: var(--navy); color: var(--beige); }
   #factBankArea .act-btn.copied { background: var(--green); border-color: var(--green); color: var(--headline); }
+  /* The expand chevron is a button (80-fact-bank.js). The padding and the matching negative margin make a 24px target around the 12px chevron without moving it. */
   #factBankArea .expand-hint {
-    display: inline-flex; align-items: center; gap: 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     font-family: var(--grot); font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em;
-    color: var(--purple); background: none; border: none; cursor: pointer; padding: 0;
+    color: var(--purple); background: none; border: none; cursor: pointer; padding: 6px; margin: -6px;
   }
   #factBankArea .expand-hint .chev { /* see .ui-chevron */ }
   #factBankArea .open .expand-hint .chev { transform: rotate(180deg); }
@@ -422,6 +426,7 @@
   }
   @media (prefers-reduced-motion: reduce) {
     #factBankArea .details,
+    #factBankArea .details > .dinner,
     #factBankArea .expand-hint .chev { transition: none; }
     .ui-chevron { transition: none; }
   }
@@ -497,8 +502,10 @@
     gap: 10px;
     padding: 16px 20px 18px;
   }
+  /* The tile is a button (20-cite-export.js), so it takes the button reset: the full width of its grid cell, its text from the page rather than the browser's button type, and left-aligned. */
   .pol-cat-card {
     display: flex; align-items: flex-start; gap: 8px;
+    width: 100%; font: inherit; color: inherit; text-align: left;
     background: var(--surface);
     border: 1px solid var(--border);
     border-left: 3px solid color-mix(in srgb, var(--cat-color, var(--border)) 45%, var(--border));
@@ -506,11 +513,14 @@
     padding: 11px 12px 11px 13px; cursor: pointer;
     transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
   }
-  .pol-cat-card:hover {
+  /* Keyboard parity with hover, as on the header tabs. */
+  .pol-cat-card:hover, .pol-cat-card:focus-visible {
     background: color-mix(in srgb, var(--cat-color, transparent) 8%, var(--surface));
     border-left-color: var(--cat-color, var(--accent));
     box-shadow: 0 2px 10px rgba(44,50,84,0.07);
   }
+  /* The page-wide focus rule (focus.css) squares every focused element's corners to the tag radius; the tile keeps its own, and the ring follows them. */
+  .pol-cat-card:focus-visible { border-radius: var(--r-card); }
   .pol-cat-card-title {
     flex: 1;
     font-family: 'Public Sans', sans-serif;
@@ -538,14 +548,14 @@
     align-self: center; color: var(--muted); opacity: 0.35;
     transition: opacity 0.15s, color 0.15s, transform 0.15s;
   }
-  .pol-cat-card:hover .pol-cat-card-arrow {
+  .pol-cat-card:hover .pol-cat-card-arrow, .pol-cat-card:focus-visible .pol-cat-card-arrow {
     opacity: 1;
     color: color-mix(in srgb, var(--cat-color, var(--accent)) 65%, var(--headline));
     transform: rotate(-90deg) translateY(3px);
   }
   @media (prefers-reduced-motion: reduce) {
     .pol-cat-card-arrow { transition: opacity 0.15s, color 0.15s; }
-    .pol-cat-card:hover .pol-cat-card-arrow { transform: rotate(-90deg); }
+    .pol-cat-card:hover .pol-cat-card-arrow, .pol-cat-card:focus-visible .pol-cat-card-arrow { transform: rotate(-90deg); }
   }
 
   /* ── Policy Map / Links sub-view toggle ──────────────────────
@@ -590,7 +600,7 @@
      neighbour again with the authors' reasons. A neighbour's outline says the same, solid or dashed, so the two kinds differ by shape and never by colour alone; the area is the dot before a title, which leaves
      the outline free for that one job. Type and surfaces are the other views': the shared filter bar's menu and pills (filterbar.css), Compare's policy name (20px bold, as the All view's area titles are) for the policy in the middle,
      the Map's policy tile (a bold title over its area) for a neighbour, the dialog's own label (15.5px bold, as Compare's row labels are) over each column and over the list of reasons, and the notes size (13px) for the reasons. The grey (--muted) is not used for anything that
-     is read: it is 4.3:1 on the beige. Where the three columns do not fit (a stage under 720px wide, set by the script, which also stops drawing the lines) they stack in the same reading order. */
+     is read: it was 4.3:1 on the beige (4.8:1 since it was darkened on 2026-12-09, but nothing here was moved onto it). Where the three columns do not fit (a stage under 720px wide, set by the script, which also stops drawing the lines) they stack in the same reading order. */
   .pol-links-wrap { padding: 12px 28px 50px; }
   .pol-links { display: flex; flex-direction: column; gap: 14px; }
   /* The path under the switch is the shared filter bar's block too, with the bar look turned off: it does not stick. */
@@ -679,7 +689,7 @@
     background: var(--surface2); border-top: 3px solid var(--cat-color, var(--border)); border-radius: var(--r-ctl);
   }
   .pol-cmp-corner-b { text-align: right; }
-  .pol-cmp-announce { font-family: var(--grot); font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); }   /* on the beige box --muted is 4.3:1; --text is 8.7:1 */
+  .pol-cmp-announce { font-family: var(--grot); font-size: 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--text); }   /* on the beige box --text is 8.7:1; --muted was 4.3:1 there (4.8:1 since 2026-12-09) */
   .pol-cmp-name-sm { font-family: var(--sans); font-size: 15.5px; font-weight: 700; color: var(--headline); line-height: 1.25; }
   .pol-cmp-areaname { font-size: 13px; color: var(--text); }
   /* The picture: a burst with a mark in it (VS for a competing pair, + for a pair that works well together), drawn in the site's palette (JS: polCmpClash), with what it means in words under it. It is decoration (aria-hidden); the ring's label, the caption and the reason line say it in words. */
