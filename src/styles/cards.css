@@ -25,12 +25,12 @@
   }
 
   input[type="search"] {
-    width: 100%; background: var(--surface); border: 1px solid var(--border);
+    width: 100%; background: var(--surface); border: 1px solid var(--field-border);
     color: var(--text); border-radius: var(--r-ctl); padding: 7px 10px 7px 33px;
     font-size: 13px; outline: none; transition: border-color 0.18s;
   }
   input[type="search"]:focus { border-color: var(--accent); }
-  input[type="search"]::placeholder { color: var(--muted); }
+  input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
 
   .sr-only {
     position: absolute; width: 1px; height: 1px;
