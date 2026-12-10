@@ -1928,6 +1928,14 @@
     --leg-b1: color-mix(in srgb, var(--green) 32%, var(--light-beige));
     --leg-b2: color-mix(in srgb, var(--green) 62%, var(--light-beige));
     --leg-b3: color-mix(in srgb, var(--green-deep) 65%, var(--navy));
+    /* The map's own two middle shades and its outline, chosen by the owner from a sketch on 2026-12-09 (WCAG 1.4.11). The map used to share --leg-b1 and --leg-b2 with the stats bar: the three palest shades were only
+       1.16:1 and 1.32:1 apart, and the outline round a state with no bills was 1.39:1 (the shade of such a state is 1.03:1 against the page, so it all but vanished). The steps are now 1.66:1, 1.60:1 and 1.96:1 apart, and
+       the outline is the slate of the search boxes, 3.08:1 on the no-bills shade. The stats bar keeps --leg-b1 and --leg-b2 on purpose: its five stages (introduced, committee, one chamber, both chambers, enacted) have to
+       keep getting darker one after the other, and the map's b1 is darker than the committee green, which would put "introduced" below "committee". #9bc5ad is 70% green on the light beige and #62a083 is the green with
+       38% of the deep green mixed in, so both stay in the palette; they are written out as hex so the tests read the colour the page draws. The darkest shade, --leg-b3, is the same for both. */
+    --leg-map-b1: #9bc5ad;
+    --leg-map-b2: #62a083;
+    --leg-edge: var(--field-border);
     padding-bottom: 72px;
   }
   /* The toolbar is two things side by side: the controls (the switch, the Show and Status menus, the checkbox), which wrap among themselves in .leg-controls-main, and the Reset button, which stays at the top right of the
@@ -1971,11 +1979,15 @@
   .leg-stage { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px; align-items: start; margin-top: 18px; }
   .leg-map-wrap { min-width: 0; }
   .leg-map { display: block; width: 100%; height: auto; }
-  .leg-state { fill: var(--leg-none); stroke: var(--divider); stroke-width: 0.9; stroke-linejoin: round; cursor: pointer; transition: fill 0.15s; }
-  /* The fill follows a class set from the data: fill-b1 to fill-b3 for the number of rows a state has. Navy is the strongest, then its tints. */
-  .leg-state.fill-b1 { fill: var(--leg-b1); }
-  .leg-state.fill-b2 { fill: var(--leg-b2); }
-  .leg-state.fill-b3 { fill: var(--leg-b3); }
+  /* The outline is the slate (--leg-edge) on a state with no bills and on the palest bill shade: 3.08:1 from the no-bills shade and 3.16:1 from the page (the light beige would be no better on the palest bill shade,
+     1.87:1 against 1.86:1 for the slate, which still shows 3:1 against the page and the empty states beside it). On the two darker shades the slate would be 1.2:1 and 1.7:1 from the fill, so those states are outlined in
+     the light beige (3.0:1 and 5.9:1), which also keeps two dark neighbours (New York and Pennsylvania, Pennsylvania and Ohio) apart. 1.3 map units draw at about 0.75px at the map's usual width; the old 0.9 drew at half a
+     pixel, and an anti-aliased line that thin looks paler than its colour. The stroke eases with the fill, so a state does not jump when the shading changes. */
+  .leg-state { fill: var(--leg-none); stroke: var(--leg-edge); stroke-width: 1.3; stroke-linejoin: round; cursor: pointer; transition: fill 0.15s, stroke 0.15s; }
+  /* The fill follows a class set from the data: fill-b1 to fill-b3 for the number of rows a state has (thirds of the states that have any; legPaint). The map's two middle shades are its own, not the stats bar's. */
+  .leg-state.fill-b1 { fill: var(--leg-map-b1); }
+  .leg-state.fill-b2 { fill: var(--leg-map-b2); stroke: var(--light-beige); }
+  .leg-state.fill-b3 { fill: var(--leg-b3); stroke: var(--light-beige); }
   /* A ring is a pink halo under a navy line, so it shows on a navy state and on a pale one. */
   .leg-ring-halo { fill: none; stroke: var(--pink); stroke-width: 5.5; stroke-linejoin: round; pointer-events: none; }
   .leg-ring-halo.is-pinned { stroke-width: 7; }
@@ -2018,6 +2030,7 @@
     background: var(--leg-none); border: 1px solid color-mix(in srgb, var(--navy) 25%, transparent); border-radius: var(--r-tag);
     transition: background 0.15s;
   }
+  /* The letters are the headline navy on the three paler shades (4.67:1 on --leg-map-b2, the weakest: that shade cannot go darker and keep dark letters at 4.5:1) and the light beige on the darkest (5.86:1). */
   .leg-tile.fill-b3 { color: var(--light-beige); }
   .leg-tile:hover, .leg-tile.is-hover, .leg-tile:focus-visible { outline: none; box-shadow: 0 0 0 1.5px var(--navy), 0 0 0 4.5px var(--pink); }
   .leg-tile.is-pinned { box-shadow: 0 0 0 2px var(--navy), 0 0 0 5.5px var(--pink); }
@@ -2025,8 +2038,8 @@
   .leg-legend-item { display: inline-flex; align-items: center; gap: 7px; }
   .leg-muted-count { color: var(--muted); font-variant-numeric: tabular-nums; }
   .leg-swatch { width: 14px; height: 14px; flex: none; border-radius: var(--r-tag); border: 1px solid color-mix(in srgb, var(--navy) 25%, transparent); background: var(--leg-none); }
-  .leg-swatch.fill-b1, .leg-tile.fill-b1 { background: var(--leg-b1); }
-  .leg-swatch.fill-b2, .leg-tile.fill-b2 { background: var(--leg-b2); }
+  .leg-swatch.fill-b1, .leg-tile.fill-b1 { background: var(--leg-map-b1); }
+  .leg-swatch.fill-b2, .leg-tile.fill-b2 { background: var(--leg-map-b2); }
   .leg-swatch.fill-b3, .leg-tile.fill-b3 { background: var(--leg-b3); }
 
   .leg-map-source { margin: 14px 2px 0; font-size: 13px; line-height: 1.6; color: var(--muted); }
