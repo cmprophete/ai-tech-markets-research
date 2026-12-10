@@ -26,13 +26,17 @@
     position: absolute; left: 11px; top: 50%; transform: translateY(-50%);
     color: var(--text); opacity: 0.55; pointer-events: none;
   }
+  /* The edge of a search box or a dropdown is --field-border, not the --divider of a card or a table rule: a control's edge has to be seen (WCAG 1.4.11, 3:1; it was 1.43:1 on the page, from the accessibility audit
+     of 2026-12-09, and the owner chose the colour from a sketch). The Papers, Fact Bank and Government action bars all get it from here, and the Compare and Links pickers too, as they are .controls blocks. */
   .controls input[type="search"] {
-    width: 100%; background: var(--light-beige); border: 1px solid var(--divider);
+    width: 100%; background: var(--light-beige); border: 1px solid var(--field-border);
     color: var(--text); border-radius: var(--r-ctl); padding: 8px 12px 8px 34px;
     font-size: 13.5px; outline: none; transition: border-color 0.18s; font-family: var(--sans);
   }
   .controls input[type="search"]:focus { border-color: var(--green); }
-  .controls input[type="search"]::placeholder { color: var(--text); opacity: 0.5; }
+  /* The hint is the muted grey at full strength. It was the text colour at half strength, 2.58:1 on the field and the faintest words on the site; this is 5.30:1. The opacity is set outright because Firefox
+     dims a placeholder on its own, and that would take it back down. */
+  .controls input[type="search"]::placeholder { color: var(--muted); opacity: 1; }
   .controls select {
     /* native OS triangle suppressed; same chevron as every other control */
     appearance: none; -webkit-appearance: none;
@@ -41,7 +45,7 @@
     background-repeat: no-repeat;
     background-position: right 9px center;
     background-size: 12px 12px;
-    border: 1px solid var(--divider); color: var(--text);
+    border: 1px solid var(--field-border); color: var(--text);
     border-radius: var(--r-ctl); padding: 8px 28px 8px 10px; font-size: 13px; font-family: var(--sans);
     outline: none; cursor: pointer;
   }
@@ -77,7 +81,8 @@
   .controls .reset-btn:hover { background: var(--navy); color: var(--beige); }
   .controls .reset-btn.is-on { background: var(--navy); color: var(--beige); }
   .controls .reset-btn.is-on:hover { background: var(--headline); border-color: var(--headline); }
-  .controls .reset-btn:focus-visible { outline: 3px solid var(--green); outline-offset: 2px; }
+  /* A navy ring, as everywhere else: the green one it had was 2.32:1 against the page (the accessibility audit, 2026-12-09). The button keeps its own corners. */
+  .controls .reset-btn:focus-visible { outline: 2px solid var(--navy); outline-offset: 2px; border-radius: var(--r-ctl); }
   /* The Papers and Fact Bank bars are now two or three rows tall (the filters are always showing), so on a phone and on a short window they scroll with the page instead of sticking, as the Government action bars do. */
   /* On a phone and on a short window nothing sticks: a toolbar, chips and search bar stacked would fill the window (the same rule as the Government action bars). */
   @media (max-width: 640px), (max-height: 760px) { #papersArea .bar-toolbar, #papersArea .bar-chips, #papersArea .bar-search, #factBankArea .bar-toolbar, #factBankArea .bar-chips, #factBankArea .bar-search { position: static; } }
