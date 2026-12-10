@@ -61,8 +61,9 @@
         ? `<span class="pol-links-here" aria-current="step">${escapeHTML(titleOf(q))}</span>`
         : `<button class="kw-pill" type="button" data-step="${first + k}">${escapeHTML(titleOf(q))}</button><span class="pol-links-sep" aria-hidden="true">&rsaquo;</span>`).join('');
 
-    // The two columns. A column with nothing in it says so, in Compare's words.
-    const column = (kind, label, ids, none) => `<div class="pol-modal-label pol-links-hd" role="heading" aria-level="4">${label} &middot; ${ids.length}</div>`
+    // The two columns. A column with nothing in it says so, in Compare's words. Their labels and "Why they are linked" are level 3, as the policy's name in the middle is: they were level 4, so the outline went h2, h4
+    // (the left column comes first in the page), h3 and skipped a level (the accessibility audit, 2026-12-09).
+    const column = (kind, label, ids, none) => `<div class="pol-modal-label pol-links-hd" role="heading" aria-level="3">${label} &middot; ${ids.length}</div>`
       + (ids.length ? ids.map(q => polLinksTile(q, kind)).join('') : `<p class="pol-links-none">${none}</p>`);
     const left = document.getElementById('polLinksPartners'), right = document.getElementById('polLinksRivals');
     left.setAttribute('aria-label', 'Works well with ' + p.title);
@@ -80,7 +81,7 @@
       + idx.whys(id, q, kind).map(w => `<p class="pol-links-text">${escapeHTML(w)}</p>`).join('') + '</div>';
     const rows = partners.map(q => row(q, 'pair')).concat(rivals.map(q => row(q, 'riv')));
     document.getElementById('polLinksWhy').innerHTML = rows.length
-      ? '<div class="pol-modal-label pol-links-rowlabel" role="heading" aria-level="4">Why they are linked</div>' + rows.join('')
+      ? '<div class="pol-modal-label pol-links-rowlabel" role="heading" aria-level="3">Why they are linked</div>' + rows.join('')
       : '<p class="pol-links-none pol-links-nolinks">No links are recorded for this policy.</p>';
 
     // What a screen reader is told when the middle changes (the stage itself is not a live region: it is rewritten whole).
