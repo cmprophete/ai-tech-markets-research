@@ -82,6 +82,41 @@
     area.style.setProperty('--bar-h', (top + mid + under).toFixed(2) + 'px');
     return top + mid + under;
   }
+  /* A control that takes keyboard focus must not end up under the bars stuck at the top of the window (the stacked filter bars of Papers, the Fact Bank and Government action, and the pinned source headers under them:
+     187 to 320px at 1024 x 768). The browser scrolls a newly focused element only until it is inside the window, and the stuck bars cover the top of the window, so Shift+Tab up a list left each card behind them with its focus ring
+     (the accessibility audit, 2026-12-09; WCAG 2.4.11, a 2.2 criterion). This looks at what is drawn over the focused element's top edge and, when that is a sticky block and not the element itself, scrolls up until the element
+     clears it. It reads the page as drawn, so it needs to know nothing about which bars exist or how tall they are, and it does nothing for a control inside a stuck bar.
+     CSS scroll-padding-top on the page is the obvious fix and was tried in Chrome (Fact Bank, 1744 x 1049) and rejected for two reasons: focusing the search box, which sits inside the stuck bar, then scrolled the page
+     956px (0px without it), and it adds to the scroll-margin-top that the jumps to a list already carry (filterbar.css), so the list landed 264px too low. */
+  function keepFocusClear(el) {
+    if (!el || el === document.body || typeof document.elementFromPoint !== 'function') return;
+    if (el.closest('[role="dialog"], dialog')) return;   // a dialog scrolls itself
+    const r = el.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= window.innerHeight) return;   // not on screen: the browser's own scroll has put it elsewhere
+    const x = Math.min(Math.max(r.left + Math.min(r.width / 2, 24), 0), window.innerWidth - 1);
+    let y = Math.max(r.top, 0) + 1, clear = null;
+    // The bars stack, each under the one before, so keep going down until what is drawn at that height is the element (or the page behind it) and not another sticky block.
+    for (let i = 0; i < 6; i++) {
+      const hit = document.elementFromPoint(x, y);
+      if (!hit || hit === el || el.contains(hit) || hit.contains(el)) break;
+      let s = hit;
+      while (s && s !== document.body && !(getComputedStyle(s).position === 'sticky' && !s.contains(el))) s = s.parentElement;
+      if (!s || s === document.body) break;
+      clear = s.getBoundingClientRect().bottom;
+      y = clear + 1;
+    }
+    if (clear === null) return;
+    const move = r.top - (clear + 8);   // negative: how far the page has to scroll up to bring the element's top 8px under the bars
+    if (move < 0 && -move < window.innerHeight) window.scrollBy(0, move);   // a move of a whole window or more means the element is a container the browser put there on purpose (a list taking focus after a page change)
+  }
+  // Only after a keyboard move: a click focuses without scrolling, and the page must not jump under the pointer. One frame later, because the browser does its own scroll to the focused element after the focus event.
+  document.addEventListener('focusin', e => {
+    const el = e.target;
+    let byKeyboard = true;
+    try { byKeyboard = el.matches(':focus-visible'); } catch (err) { /* an engine without :focus-visible: treat every focus as keyboard */ }
+    if (!byKeyboard || typeof requestAnimationFrame !== 'function') return;
+    requestAnimationFrame(() => { if (document.activeElement === el) keepFocusClear(el); });
+  });
   /* ── paging ───────────────────────────────────────────────────
      The two long lists, Papers and the Fact Bank, show at most PAGE_SIZE cards at a time, with a pager
      under the list. A page is built when it is opened, so a reader never loads the cards on the pages
