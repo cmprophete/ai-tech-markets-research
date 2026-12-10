@@ -493,6 +493,9 @@
   }
   .src-row.open .src-head { border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--divider); }
   .src-row:not(.open):hover .src-head { background: color-mix(in srgb, var(--navy) 11%, var(--light-beige)); }
+  /* The row's heading: an h3 around the toggle button (00-state.js, buildSourceRow). It is only the button's frame, so it takes the button's place in the header's row with no margin of its own and the page's type
+     in place of a heading's (the title inside is still .src-title); the row looks as it did before the heading was added. */
+  .src-h { flex: 1; min-width: 0; margin: 0; display: flex; font: inherit; }
   .src-toggle {
     flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px;
     padding: 11px 8px 10px 14px; background: none; border: 0; cursor: pointer;
@@ -1266,8 +1269,10 @@
   #factBankArea .cwrap > .cinner { overflow: hidden; min-height: 0; }
   #factBankArea .details { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s ease; }
   /* A collapsed card's details are only clipped to nothing, which left their links and the Copy button in the tab order and in a screen reader's view, with no focus ring anywhere to be seen (the accessibility audit,
-     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens. */
-  #factBankArea .details > .dinner { overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
+     2026-12-09: five tab stops a card, four of them invisible). visibility:hidden takes them out of both; it flips after the closing animation, and at once when the card opens.
+     position:relative makes this box the containing block of anything absolutely positioned inside it, which is the one way overflow:hidden clips such a child: the hidden words of a card's "View Summary of <title>"
+     link (.sr-only) are one, and a collapsed card's content hangs below its row of no height, so the last card's hung below the page and added 150px of empty scroll under the Fact Bank (found in the browser, 2026-12-10). */
+  #factBankArea .details > .dinner { position: relative; overflow: hidden; min-height: 0; visibility: hidden; transition: visibility 0s linear 0.28s; }
   #factBankArea .open > .details, #factBankArea .open .details { grid-template-rows: 1fr; }
   #factBankArea .open .details > .dinner { visibility: visible; transition-delay: 0s; }
 
@@ -1577,7 +1582,7 @@
      count the header's group-label spec, the tile title the body size in bold (14px, a step under the Papers card title, because three
      tiles share a row and 15.5px read as slightly too large here), the toggle one weight in both states. */
   .pol-cat-row-title {
-    display: flex; align-items: baseline; gap: 9px;
+    display: flex; align-items: baseline; gap: 9px; margin: 0;   /* margin: it is an h3 now (20-cite-export.js), and a heading's own margins would move the rows */
     font-family: var(--sans);
     font-size: 20px; font-weight: 700; letter-spacing: -0.01em;
     color: var(--headline); line-height: 1.2;
@@ -2448,6 +2453,9 @@
 </header>
 
 <div id="viewAnnounce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+<!-- The status line for news that is not a view change: "Copied to the clipboard." after a Copy button (announce() in src/js/00-state.js writes it). The policy dialog has a line of its own, because aria-modal hides
+     everything outside a dialog from a screen reader, this one included. -->
+<div id="statusAnnounce" class="sr-only status-line" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <main class="app-layout" id="mainContent" tabindex="-1">
 
@@ -2813,6 +2821,8 @@
       <button class="pol-modal-close" id="polModalClose" aria-label="Close">✕</button>
     </div>
     <div class="pol-modal-body" id="polModalBody"></div>
+    <!-- This dialog's own status line (announce() in src/js/00-state.js picks it while the dialog is open: the page's line is outside an aria-modal dialog, which a screen reader hides). -->
+    <div class="sr-only status-line" id="polModalStatus" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </div>
 
@@ -2901,6 +2911,21 @@
 
   // ── utils ────────────────────────────────────────────────────
   const escapeHTML = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* A word to a screen reader that moves nobody and changes nothing on the screen: "Copied to the clipboard." after a Copy button (WCAG 4.1.3, found by the accessibility audit, 2026-12-09: the button's own label
+     flashed "Copied", but a change to the label of the button that has the focus is not reliably read out). It goes to a polite status line. Which one: the open dialog's own, if a dialog is open (every dialog is
+     aria-modal, which hides the rest of the page from a screen reader, so the page's line would be silent inside it), else the page's (#statusAnnounce, in the header). The line is emptied first and filled a moment later,
+     because a status line whose text has not changed is not read again (a second Copy a few seconds after the first would be silent), and it is emptied again after a while, so the words are not left lying in the page
+     for a reader who walks through it. */
+  let announceFill = 0, announceWipe = 0, announceLine = null;
+  function announce(message) {
+    const line = document.querySelector('.modal-backdrop.open .status-line') || document.getElementById('statusAnnounce');
+    if (!line) return;
+    clearTimeout(announceFill); clearTimeout(announceWipe);
+    if (announceLine && announceLine !== line) announceLine.textContent = '';
+    announceLine = line;
+    line.textContent = '';
+    announceFill = setTimeout(() => { line.textContent = message; announceWipe = setTimeout(() => { line.textContent = ''; }, 5000); }, 60);
+  }
   /* The stacked bar of Papers and the Fact Bank (the toolbar, the chips and the search bar: the same three blocks as the Government action tab's, each sticky under the one before; the owner, 2026-11-18): their live
      heights, for what has to clear them. --bar-toolbar-h on the area is where the chips stick, --bar-chips-h where the search bar sticks (under both), and --bar-h, the three together, is what a jump to the list
      (scroll-margin-top in filterbar.css) and the Fact Bank's pinned source headers must clear. A block that is not sticky (a phone, a short window) counts as nothing. Read exactly, as legSyncBarHeight does: a rect is
@@ -3075,7 +3100,15 @@
     const a = row.querySelector('.src-facts');
     const n = factCounts && factCounts[+row.dataset.entryId];
     a.hidden = !n;
-    if (n) a.textContent = n + (n === 1 ? ' Fact' : ' Facts') + ' →';
+    if (n) {
+      a.textContent = n + (n === 1 ? ' Fact' : ' Facts') + ' →';
+      // Whose facts, said after the visible words (so the name still begins with them, WCAG 2.5.3): thirty-odd identical "3 Facts →" on a page are not a list of links a screen-reader user can choose from. The link
+      // sits beside the title's button, not in the same sentence, so its context was not enough on its own (2.4.4). Written again on every paint, since textContent above replaced the last one.
+      const title = row.querySelector('.src-title'), whose = document.createElement('span');
+      whose.className = 'sr-only';
+      whose.textContent = ' from ' + (title ? title.textContent.trim() : 'this paper');
+      a.appendChild(whose);
+    }
   }
   function loadFactCounts() {
     if (factCountsAsked || !factBankEnabled) return;
@@ -3093,16 +3126,17 @@
     row.className = 'src-row';
     row.dataset.entryId = entry.id;
     if (entry.summary) row.dataset.summary = entry.summary.reviewed ? 'reviewed' : 'draft';
-    // The facts link sits beside the toggle, not inside it: a link cannot live in a button.
+    // The facts link sits beside the toggle, not inside it: a link cannot live in a button. The toggle is the row's heading (an h3 around the button, as the Brief's ideas are), so a screen-reader user can move from paper to
+    // paper by heading, as the Fact Bank's source headers allow (found by the accessibility audit, 2026-12-09); the heading is only the button's frame and adds nothing to the look (.src-h, cards.css).
     row.innerHTML = `
       <div class="src-head">
-        <button class="src-toggle" type="button" aria-expanded="false" aria-controls="srcBody-${entry.id}">
+        <h3 class="src-h"><button class="src-toggle" type="button" aria-expanded="false" aria-controls="srcBody-${entry.id}">
           <span class="ui-chevron sm right" aria-hidden="true"></span>
           <span class="src-main">
             <span class="src-title">${entry.title}</span>
             <span class="src-meta">${sourceByline(entry)} · ${when}</span>
           </span>
-        </button>
+        </button></h3>
         <a class="src-facts" href="#fact-bank/${entry.id}" hidden></a>
       </div>
       <div class="src-body" id="srcBody-${entry.id}" hidden></div>`;
@@ -3289,22 +3323,30 @@
 
   /* ── R1/R2: export, citation & deep-link helpers ─────────────── */
 
-  // Copy text to the clipboard with a brief "Copied ✓" flash on the trigger button.
-  function copyText(text, btn) {
+  // Copy text to the clipboard with a brief "Copied ✓" flash on the trigger button (`flash` is another word for it: the Fact Bank's says "Copied"). The flash alone does not reach a screen reader (a change to the
+  // label of the button that has the focus is not reliably read out), so the result is also said through announce() (00-state.js), and a copy that could not be made says so: it used to do nothing at all (the
+  // accessibility audit, 2026-12-09; WCAG 4.1.3).
+  function copyText(text, btn, flash) {
     const done = () => {
+      announce('Copied to the clipboard.');
       if (!btn) return;
       if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
-      btn.textContent = 'Copied ✓';
+      btn.textContent = flash || 'Copied ✓';
       btn.classList.add('copied');
       setTimeout(() => { btn.textContent = btn.dataset.origLabel; btn.classList.remove('copied'); }, 1600);
     };
+    const failed = () => announce('Could not copy to the clipboard.');
     const fallback = () => {
+      const was = document.activeElement;
       const ta = document.createElement('textarea');
       ta.value = text; ta.setAttribute('readonly', '');
       ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { /* clipboard unavailable */ }
+      // execCommand says no by returning false, and an engine without it throws: either way nothing was copied.
+      try { if (document.execCommand('copy') === false) failed(); else done(); } catch (e) { failed(); }
       ta.remove();
+      // select() can have put the keyboard on the textarea, which is gone now; hand it back to what had it (the button), or a keyboard reader who pressed Copy is dropped at the top of the page.
+      if (was && was !== document.activeElement && typeof was.focus === 'function') was.focus({ preventScroll: true });
     };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
@@ -3513,8 +3555,9 @@
 
           const head = document.createElement('div');
           head.className = 'pol-cat-row-head';
+          // The area's name is a heading (an h3 under the tab's h2), so a screen-reader user can move from area to area by heading; it was a plain div (the accessibility audit, 2026-12-09). policy.css keeps its look.
           head.innerHTML = `
-            <div class="pol-cat-row-title">${mcLabel}</div>
+            <h3 class="pol-cat-row-title">${mcLabel}</h3>
             <div class="pol-cat-row-desc">${MERGED_CAT_DESCS[mcId] || ''}</div>
             <div class="pol-cat-row-count">${catPolicies.length} polic${catPolicies.length===1?'y':'ies'}</div>`;
           row.appendChild(head);
@@ -4128,8 +4171,9 @@
         ? `<span class="pol-links-here" aria-current="step">${escapeHTML(titleOf(q))}</span>`
         : `<button class="kw-pill" type="button" data-step="${first + k}">${escapeHTML(titleOf(q))}</button><span class="pol-links-sep" aria-hidden="true">&rsaquo;</span>`).join('');
 
-    // The two columns. A column with nothing in it says so, in Compare's words.
-    const column = (kind, label, ids, none) => `<div class="pol-modal-label pol-links-hd" role="heading" aria-level="4">${label} &middot; ${ids.length}</div>`
+    // The two columns. A column with nothing in it says so, in Compare's words. Their labels and "Why they are linked" are level 3, as the policy's name in the middle is: they were level 4, so the outline went h2, h4
+    // (the left column comes first in the page), h3 and skipped a level (the accessibility audit, 2026-12-09).
+    const column = (kind, label, ids, none) => `<div class="pol-modal-label pol-links-hd" role="heading" aria-level="3">${label} &middot; ${ids.length}</div>`
       + (ids.length ? ids.map(q => polLinksTile(q, kind)).join('') : `<p class="pol-links-none">${none}</p>`);
     const left = document.getElementById('polLinksPartners'), right = document.getElementById('polLinksRivals');
     left.setAttribute('aria-label', 'Works well with ' + p.title);
@@ -4147,7 +4191,7 @@
       + idx.whys(id, q, kind).map(w => `<p class="pol-links-text">${escapeHTML(w)}</p>`).join('') + '</div>';
     const rows = partners.map(q => row(q, 'pair')).concat(rivals.map(q => row(q, 'riv')));
     document.getElementById('polLinksWhy').innerHTML = rows.length
-      ? '<div class="pol-modal-label pol-links-rowlabel" role="heading" aria-level="4">Why they are linked</div>' + rows.join('')
+      ? '<div class="pol-modal-label pol-links-rowlabel" role="heading" aria-level="3">Why they are linked</div>' + rows.join('')
       : '<p class="pol-links-none pol-links-nolinks">No links are recorded for this policy.</p>';
 
     // What a screen reader is told when the middle changes (the stage itself is not a live region: it is rewritten whole).
@@ -5076,7 +5120,8 @@
   function enfSection(k, rows, emptyText, scope) {
     const pages = Math.max(1, Math.ceil(rows.length / LEG_PAGE_SIZE)), page = enfView.pages[k.kind] = Math.min(Math.max(1, enfView.pages[k.kind] || 1), pages);
     const shown = rows.slice((page - 1) * LEG_PAGE_SIZE, page * LEG_PAGE_SIZE);
-    return `<section class="leg-section" data-kind="${k.kind}"><h3 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${enfUnread(k) && !rows.length ? 'not read yet' : enfCountWords(k, rows)}</span></h3>` +
+    // An h2, as the Bills title is (60-legislation.html): on All the three lists are peers, and at h3 a screen reader's outline put the orders and the cases under Bills (the accessibility audit, 2026-12-09).
+    return `<section class="leg-section" data-kind="${k.kind}"><h2 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${enfUnread(k) && !rows.length ? 'not read yet' : enfCountWords(k, rows)}</span></h2>` +
       `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(k.cols || ['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(a => enfRow(a, k)), emptyText, 'leg-table--enf')}</div>${enfNote(k).map(t => `<p class="leg-source">${escapeHTML(t)}</p>`).join('')}<nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
   }
   // The pagers are drawn once the sections are in the document (renderPager writes into a <nav>); counts is each kind's number of rows in view.
@@ -5104,9 +5149,11 @@
     const outcome = a.outcome ? escapeHTML(a.outcome) + (status ? `<div class="leg-status-note">${status}</div>` : '') : (status || LEG_DASH);
     // A list that holds more than one kind says which each row is, in plain words under who acted ("Key case", "Enforcement action"): the section no longer says it (a plain label, not a pill: the owner's preference, 2026-11-17).
     const kind = k && enfKindsOf(k).length > 1 ? `<div class="leg-status-note">${escapeHTML(capitalizeFirst(enfKindOf(a).one))}</div>` : '';
+    // The source link's visible words are the host ("gov.ca.gov"), the same on several rows, so the row's matter follows them, hidden: a screen reader's list of links then tells them apart (the name still begins with the visible words, WCAG 2.5.3).
+    const sourceLink = url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(host)}<span class="sr-only"> for ${escapeHTML(a.title || a.id)}</span></a>` : LEG_DASH;
     return `<tr data-id="${escapeHTML(a.id)}"><td>${escapeHTML(legDateLong(a.date) || a.date || '')}</td><td>${escapeHTML(a.body || '')}${kind}</td>` +
       `<td class="leg-col-matter"><div class="enf-title">${escapeHTML(a.title || a.id)}</div>${a.what ? (String(a.what).length > ENF_WHAT_LONG ? `<div class="enf-what-long" title="${escapeHTML(a.what)}">${escapeHTML(a.what)}</div>` : `<div>${escapeHTML(a.what)}</div>`) : ''}${topics.length ? `<div class="leg-status-note">Topics: ${topics.join(', ')}</div>` : ''}</td>` +
-      `<td>${outcome}</td><td>${url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(host)}</a>` : LEG_DASH}</td></tr>`;
+      `<td>${outcome}</td><td>${sourceLink}</td></tr>`;
   }
 
   // How many rows of a kind are listed in the place chosen, before the search and the topics: what an empty list needs to know to say "match the search" rather than "none listed".
@@ -5288,6 +5335,8 @@
   const legPlaceIn = (place, scope) => !scope || (scope === LEG_STATES ? !!place && place !== LEG_FED : place === scope);
   const legInScope = (b, scope) => legPlaceIn(legLevel(b) === 'federal' ? LEG_FED : b.state, scope);
   const legJur = b => legLevel(b) === 'federal' ? 'Federal' : legName(b.state);
+  // A bill as a screen reader's list of links has to name it: its state and number ("California AB 1018"), a federal bill by its number alone.
+  const legBillName = b => ((legLevel(b) === 'federal' ? '' : legJur(b) + ' ') + (b.bill || '')).trim();
   const legCell = v => (v === undefined || v === null || v === '') ? LEG_DASH : escapeHTML(v);
   const legSafeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
   const legJoin = list => list.length > 2 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list.join(' and ');
@@ -5800,7 +5849,9 @@
       { head: 'Status', sort: 'status', cls: shown.some(b => b.status || LEG_PASSED_STAGES[b.stage]) ? 'leg-col-status' : '', cell: legStatusCell },
       { head: 'Last action', sort: 'last', cls: 'leg-col-last', show: bills.some(b => b.lastAction), cell: b => { const la = b.lastAction; return la ? ([la.date ? legDateLong(la.date) : '', la.text || ''].filter(Boolean).map(escapeHTML).join(': ') || LEG_DASH) : LEG_DASH; } },
       { head: 'Summary', cls: 'leg-col-summary', show: bills.some(b => b.summary), cell: b => legCell(b.summary) },
-      { head: 'Source', cell: b => { const src = b.source, url = src ? legSafeUrl(src.url) : ''; return src ? (url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(src.label || url)}</a>` : legCell(src.label)) : LEG_DASH; } },
+      // The source link's visible words are the site's name ("Congress.gov", "Legislature"), the same on every row, so a screen reader's list of links showed ten of one name a page. The bill it is for follows them, hidden
+      // (the name still begins with the visible words, WCAG 2.5.3; the accessibility audit, 2026-12-09).
+      { head: 'Source', cell: b => { const src = b.source, url = src ? legSafeUrl(src.url) : '', which = legBillName(b); return src ? (url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(src.label || url)}${which ? `<span class="sr-only"> for ${escapeHTML(which)}</span>` : ''}</a>` : legCell(src.label)) : LEG_DASH; } },
     ].filter(c => c.show !== false);
     const billRows = shown.map(b => `<tr data-state="${legLevel(b) === 'federal' ? LEG_FED : escapeHTML(b.state)}">${cols.map(c => `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.cell(b)}</td>`).join('')}</tr>`);
     document.getElementById('legBillsTable').innerHTML = legTable(cols.map(c => c.sort ? legSortHead(c.sort) : c.head), billRows, legEmpty(pinned, waiting));
@@ -6603,6 +6654,10 @@
   const GOV_VIEWS = ['legislation', 'orders', 'enforcement', 'all'];   // the switch's order (the owner, 2026-11-23: Legislation, Enforcement, Cases, then All; Executive orders went in second, after the bills, on 2026-12-03; Enforcement and Cases became one section on 2026-12-09; the tab opens on Legislation, govLast below)
   let govLast = GOV_DEFAULT;
   const VIEW_TAB_IDS = { cards: 'viewCards', 'fact-bank': 'viewFactBank', agenda: 'viewAgenda', policy: 'viewPolicy', all: 'viewGovernment', legislation: 'viewGovernment', enforcement: 'viewGovernment', orders: 'viewGovernment', about: 'homeTitleLink' };
+  // What each view is called to a screen reader and in the page's title. These must match the tabs' accessible names in src/views/10-header.html (the visible label, plus an aria-label where the tab needs its group to make sense).
+  const VIEW_NAMES = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement and cases', orders: 'Government action: Executive orders', about: 'About' };
+  // The page's title as it was written in src/head.html: the site's name alone, which About (the home page) keeps.
+  const SITE_TITLE = document.title;
 
   function setView(view) {
     activeView = view;
@@ -6639,13 +6694,12 @@
     const activeTabId = VIEW_TAB_IDS[view] || ('view' + view.charAt(0).toUpperCase() + view.slice(1));
     const panel = document.getElementById('viewPanel');
     if (panel) panel.setAttribute('aria-labelledby', activeTabId);
+    const viewName = VIEW_NAMES[view] || view;
     const ann = document.getElementById('viewAnnounce');
-    if (ann) {
-      // Must match the tabs' accessible names in src/views/10-header.html (the visible label, plus an aria-label
-      // where the tab needs its group to make sense): this is what a screen reader announces on a view change.
-      const names = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement and cases', orders: 'Government action: Executive orders', about: 'About' };
-      ann.textContent = (names[view] || view) + ' view';
-    }
+    if (ann) ann.textContent = viewName + ' view';   // what a screen reader announces on a view change
+    // The tab's title says which view is open (WCAG 2.4.2; the accessibility audit, 2026-12-09 found the same title on every view). About keeps the site's name alone. Inside the WordPress embed the browser tab shows the host
+    // page's own title, so this is for a visit to the page itself, a bookmark and the history list.
+    document.title = view === 'about' ? SITE_TITLE : viewName + ' | ' + SITE_TITLE;
     setHash(currentRoute());
   }
   /* One delegated listener for the whole view nav, keyed on data-view in
@@ -6671,6 +6725,20 @@
     if (view === 'fact-bank') clearFactBankLink();
     if (view === 'cards') clearPapersLink();
     setView(view);
+  });
+  /* The five view buttons announce themselves as tabs (role="tab" in a tablist, 10-header.html), and a screen-reader user who hears "tab" presses the arrow keys; they did nothing (the accessibility audit, 2026-12-09).
+     Left and Right move the focus along the five (past the last to the first, and back), Home and End go to the ends. Only the focus moves: the view changes on Enter or Space, as a button's click, because opening a view
+     redraws the page and a reader arrowing past three tabs to reach the fourth should not draw three. All five stay in the Tab order (no roving tabindex), so nothing about how the keyboard reached them changes. A key
+     with Alt, Ctrl, Meta or Shift is left to the browser (Alt+Left is Back). */
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.closest) return;
+    const here = e.target.closest('.header-nav-btn[data-view]');
+    if (!here) return;
+    const tabs = [...document.querySelectorAll('.header-nav-btn[data-view]')], at = tabs.indexOf(here);
+    const to = e.key === 'ArrowRight' ? (at + 1) % tabs.length : e.key === 'ArrowLeft' ? (at + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tabs[to].focus();
   });
 
   // ── sources modal ─────────────────────────────────────────────
@@ -7020,7 +7088,13 @@
        attributed as loudly as a group of them. A card under a source header hides it (the header says the
        same). The title is shown here for the first time: a lone fact used to carry only a small byline. */
     function sourceBandHTML(p, f) {
-      return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
+      return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div>${summaryLinkHTML(p)}</div>`;
+    }
+    /* The View Summary link of a card, of a source band and of a source header. Its name is its visible words and then the paper's title, hidden: a page holds nineteen or more of these, and a screen reader's list of
+       links showed them as the same name nineteen times (the accessibility audit, 2026-12-09; WCAG 2.4.4, since the title sits in a box beside the link, not in a sentence with it). The hidden words come after the visible
+       ones, so the name still begins with what is printed on the button (2.5.3). */
+    function summaryLinkHTML(p) {
+      return `<a class="act-btn" href="#entry/${esc(p.id)}">View Summary →<span class="sr-only"> of ${esc(p.title)}</span></a>`;
     }
     /* What the expand button says to a screen reader: its purpose, then the start of the fact, so the fifty on a page can be told apart when a reader tabs from one to the next. */
     function expandLabel(f) {
@@ -7101,7 +7175,7 @@
     }
     function actionsHTML(f, p) {
       return `<div class="fc-actions">
-          <a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a>
+          ${summaryLinkHTML(p)}
           <button class="act-btn" data-copy="${esc(f.id)}">Copy fact + citation</button>
         </div>`;
     }
@@ -7190,7 +7264,7 @@
         h = headerByPaper[pid] = document.createElement('div');
         h.className = 'g-head';
         h.innerHTML = `<div class="g-main"><h3 class="g-title">${esc(p.title)}</h3><div class="g-meta">${bylineHTML(p, factsByPaper[pid][0])}</div></div>
-          <div class="g-right"><span class="g-count"></span><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
+          <div class="g-right"><span class="g-count"></span>${summaryLinkHTML(p)}</div>`;
       }
       const total = factsByPaper[pid].length;
       h.querySelector('.g-count').textContent = visible === total ? `${visible} facts` : `${visible} of ${total} facts`;
@@ -7283,11 +7357,9 @@
           const f = liveFacts.find(x => x.id === cp.dataset.copy);
           const p = paperMap[f.paperId];
           const text = `"${f.fact}"\n\nSource: ${apaPlain(p)} ${p.sourceUrl}`;
-          navigator.clipboard.writeText(text).then(() => {
-            cp.textContent = 'Copied';
-            cp.classList.add('copied');
-            setTimeout(() => { cp.textContent = 'Copy fact + citation'; cp.classList.remove('copied'); }, 1600);
-          });
+          // Through the shared copyText (20-cite-export.js), as every other Copy button goes: it flashes the same word, says "Copied" or that it could not copy to a screen reader, and falls back to a hidden
+          // textarea where the clipboard API is refused (a page in an iframe without clipboard-write, as the WordPress embed may be). This one called the API directly, so a refusal did nothing at all.
+          copyText(text, cp, 'Copied');
           return;
         }
         if (e.target.closest('a, select, input, summary')) return;
