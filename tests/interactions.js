@@ -557,9 +557,12 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const real = JSON.parse(w.eval('JSON.stringify(__REAL_ACTIONS)'));   // the real file's rows, set aside by noActions
   const topicIds = JSON.parse(w.eval('JSON.stringify(LEGISLATION_TOPICS.map(t => t.id))'));
   const placeCodes = JSON.parse(w.eval('JSON.stringify(Object.keys(US_MAP.states).concat(Object.keys(LEGISLATION_TERRITORIES)))'));
+  // A row's topics are optional, as the Sheet's `topics` column is (content/README.md) and as tools/actions.py has it: a row with none has no `uses` at all ("left out when there are none"), never an empty list. United States v. Google
+  // is one, since no topic of the page fits it (LEGISLATION_TOPICS has no competition label), and the page copes (`a.uses || []` in 55-enforcement.js and 65-policy-gov.js). This guard used to demand at least one, so the
+  // daily sync's own output failed it (2026-12-10). What stays required: a topic a row does name is one the page has.
   const incomplete = real.filter(a => !(a.id && ['enforcement', 'case'].includes(a.kind) && ['federal', 'state'].includes(a.level) && (a.level === 'state' ? placeCodes.includes(a.state) : !a.state) && a.body && /^\d{4}-\d{2}-\d{2}$/.test(a.date) &&
-    a.title && Array.isArray(a.uses) && a.uses.length > 0 && a.uses.every(u => topicIds.includes(u)) && a.what && /^https?:\/\//.test(a.url) && (!a.asOf || /^\d{4}-\d{2}-\d{2}$/.test(a.asOf)))).map(a => a.id);
-  ok('every row in the real file is complete: an id nobody else has, a kind, a level (and a real state for a state row only), who acted, a date, a title, topics that exist, our own words, an http link, and a date checked in the right form',
+    a.title && (!('uses' in a) || (Array.isArray(a.uses) && a.uses.length > 0 && a.uses.every(u => topicIds.includes(u)))) && a.what && /^https?:\/\//.test(a.url) && (!a.asOf || /^\d{4}-\d{2}-\d{2}$/.test(a.asOf)))).map(a => a.id);
+  ok('every row in the real file is complete: an id nobody else has, a kind, a level (and a real state for a state row only), who acted, a date, a title, topics that exist when it names any (none is fine: the column is optional), our own words, an http link, and a date checked in the right form',
      incomplete.length === 0 && new Set(real.map(a => a.id)).size === real.length, incomplete.join(', '));
   const dashed = real.filter(a => /[\u2013\u2014]/.test([a.title, a.body, a.what, a.outcome, a.status].join(' '))).map(a => a.id);
   ok('no row uses an em-dash or an en-dash (the repo\'s style rule for page copy)', dashed.length === 0, dashed.join(', '));
@@ -602,7 +605,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   ok('a row gives the date, who acted (with what kind of row it is, in plain words under it), the matter in our words with its topics, the outcome with its status and when it was checked, and the source as a link to the agency\'s own page',
      tx.children[0].textContent === 'May 1, 2026' && tx.children[1].firstChild.textContent === 'Texas Attorney General' && tx.children[1].querySelector('.leg-status-note').textContent === 'Enforcement action' && /Texas and Sample Inc\./.test(tx.children[2].textContent) && /Alleged that a chatbot exposed minors/.test(tx.children[2].textContent) &&
      /Topics: Children and teens, Chatbots and companions/.test(tx.children[2].textContent) && tx.children[3].textContent.trim().startsWith('Lawsuit') && /Pending, checked November 17, 2026/.test(tx.children[3].textContent) &&
-     tx.children[4].querySelector('a').getAttribute('href') === 'https://example.org/tx/1' && tx.children[4].textContent === 'example.org', tx.textContent);
+     tx.children[4].querySelector('a').getAttribute('href') === 'https://example.org/tx/1' && tx.children[4].querySelector('a').firstChild.textContent === 'example.org', tx.textContent);
   ok('the status is plain text, not a pill, and nothing in the list is a pill or a row of dots', !d.querySelector('#enfLists .leg-chip, #enfLists .kw-pill, #enfLists .leg-step, #enfLists .leg-track'));
   ok('the search box and its label name what is searched', d.getElementById('enfSearch').placeholder === 'Search the enforcement actions and key cases…' && d.getElementById('enfSearch').getAttribute('aria-label') === 'Search the enforcement actions and key cases');
 
@@ -736,7 +739,7 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   ok('on All the page holds the bills first, then the one list of enforcement actions and key cases, with its count',
      order() === 'legBillsSection,enforcement' && secs().map(titleOf).join('|') === 'All jurisdictions · 3 enforcement actions and 2 key cases' && idsOf(secs()[0]) === 'zz-tx-1,zz-fed-1,zz-ca-1,zz-fed-2,zz-case-1', order() + ' ' + secs().map(titleOf).join('|'));
   ok('in the list the note is right under the table and above the divider under the page numbers: heading, table, note, pager; and the note carries the cautions the two blurbs used to: an allegation is not a finding, and a ruling is only what that court held',
-     secs().length === 1 && secs().every(s => [...s.children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H3,DIV,P.note,NAV') && /^Each entry is checked against the agency's, attorney general's or court's own page/.test(secs()[0].querySelector('.leg-source').textContent) && /A ruling is only what that court held/.test(secs()[0].querySelector('.leg-source').textContent) &&
+     secs().length === 1 && secs().every(s => [...s.children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H2,DIV,P.note,NAV') && /^Each entry is checked against the agency's, attorney general's or court's own page/.test(secs()[0].querySelector('.leg-source').textContent) && /A ruling is only what that court held/.test(secs()[0].querySelector('.leg-source').textContent) &&
      /An allegation is described as an allegation/.test(secs()[0].querySelector('.leg-source').textContent), secs().map(s => [...s.children].map(c => c.tagName).join()).join(' | '));
   ok('the result line counts the bills and then each kind of the list, on its own and never added together',
      resultLine() === `${nBillsAll.toLocaleString('en-US')} of ${nBillsAll.toLocaleString('en-US')} bills, 3 of 3 enforcement actions and 2 of 2 key cases.`, resultLine());
@@ -857,16 +860,16 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   ok('a row gives the day it was signed, who signed it, the order\'s number and name with where it was published and its topics, its status as the Office of the Federal Register records it, and the source as a link to the order\'s own entry there',
      o1.children[0].textContent === 'March 1, 2026' && o1.children[1].textContent === 'President Test Two' && /Executive Order 90003: Protecting Children From Chatbots/.test(o1.children[2].textContent) && /Published in the Federal Register on March 4, 2026 \(91 FR 1003\)\./.test(o1.children[2].textContent) &&
      /Topics: Chatbots and companions, Children and teens/.test(o1.children[2].textContent) && o1.children[3].textContent.trim() === 'No revocation recorded' &&
-     o1.children[4].querySelector('a').getAttribute('href') === EO_FIX[0].url && o1.children[4].textContent === 'federalregister.gov', o1.textContent);
+     o1.children[4].querySelector('a').getAttribute('href') === EO_FIX[0].url && o1.children[4].querySelector('a').firstChild.textContent === 'federalregister.gov', o1.textContent);
   ok('an order that a later one changed or revoked says so in its status, in the Office\'s own words, and no date "checked" is under it (the daily read is the check, and the note under the list says how far it has got); an order whose title names no topic lists none',
      o2.children[3].textContent.trim() === 'Amended by Executive Order 90003 (March 1, 2026)' && o3.children[3].textContent.trim() === 'Revoked by Executive Order 90002 (June 10, 2025)' && !/checked/.test(o1.textContent + o2.textContent + o3.textContent) &&
      !/Topics:/.test(o3.children[2].textContent) && /Topics: Education/.test(o2.children[2].textContent), o2.children[3].textContent + ' | ' + o3.children[3].textContent);
-  ok('a source that is an http(s) address is a link shown as its host, and one that is not (a stale or doctored address) is a dash, not a link', o2.children[4].querySelector('a').getAttribute('href') === 'https://example.org/eo/90002' && o2.children[4].textContent === 'example.org' && !o3.children[4].querySelector('a') && o3.children[4].textContent === '–', o3.children[4].innerHTML);
+  ok('a source that is an http(s) address is a link shown as its host, and one that is not (a stale or doctored address) is a dash, not a link', o2.children[4].querySelector('a').getAttribute('href') === 'https://example.org/eo/90002' && o2.children[4].querySelector('a').firstChild.textContent === 'example.org' && !o3.children[4].querySelector('a') && o3.children[4].textContent === '–', o3.children[4].innerHTML);
   const note = secs()[0].querySelector('.leg-source').textContent;
   ok('under the table the note says where the list comes from and how far it has been read: every day, the President\'s from the Federal Register and a governor\'s from the state\'s own pages; the rule for what is listed; the status as the Office\'s own record for the President and as the state\'s own for a governor; that "No revocation recorded" does not say an order is in force; and the last order read, with the day it was published; with no state read it names no state',
      /^This list is read every day: the President's orders from the Federal Register, and a governor's from the state's own pages, one state at a time\./.test(note) && /An order is listed when its title names AI or its text names it at least ten times/.test(note) && /"No revocation recorded" is not a statement that the order is in force/.test(note) &&
      /The President's status is the Office of the Federal Register's own record of what a later order did to it; a governor's is only what the state publishes, and where it publishes none the row says so\./.test(note) && !/Only the President's orders are read|no single official source lists governors'\./.test(note) && /Last order read: Executive Order 90003, published March 4, 2026\.$/.test(note) && !/States read so far|kept by hand|checked against/.test(note) &&
-     [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H3,DIV,P.note,NAV', note);
+     [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H2,DIV,P.note,NAV', note);
   ok('the search box, the Sort menu and the result line are named for the orders',
      id('enfSearch').placeholder === 'Search the executive orders…' && id('enfSearch').getAttribute('aria-label') === 'Search the executive orders' && id('enfSort').getAttribute('aria-label') === 'Sort the executive orders' &&
      [...id('enfSort').options].map(o => o.textContent).join() === 'Most recent,Oldest,Jurisdiction' && id('enfResultLine').textContent === '3 of 3 executive orders.', id('enfResultLine').textContent);
@@ -1000,15 +1003,15 @@ const bodyView = d => (d.body.className.match(/([\w-]+)-view/) || [])[1] || null
   const il = tr('eo-il-2026-90'), mo = tr('eo-mo-26-90'), ca = tr('eo-ca-9001');
   ok('a governor\'s row gives the date, "Governor of" and the state, the order\'s number and name with what the state says of it, the state\'s own status (Missouri\'s list notes one; the others say the state publishes none), and the source as a link to the state\'s own page, shown as its host',
      il.children[0].textContent === 'April 2, 2026' && il.children[1].textContent === 'Governor of Illinois' && /Executive Order 2026-90: Creating the Test Task Force on Artificial Intelligence/.test(il.children[2].textContent) && /Filed with the Secretary of State on April 3, 2026\./.test(il.children[2].textContent) &&
-     il.children[3].textContent.trim() === 'Status not published by the state' && il.children[4].querySelector('a').getAttribute('href') === EO_STATE_ROWS[0].url && il.children[4].textContent === 'illinois.gov' &&
-     mo.children[1].textContent === 'Governor of Missouri' && mo.children[3].textContent.trim() === 'No revocation recorded' && mo.children[4].textContent === 'sos.mo.gov' && ca.children[1].textContent === 'Governor of California' && ca.children[4].textContent === 'gov.ca.gov' && /Press release of November 3, 2025, with the order as a PDF\./.test(ca.children[2].textContent), il.textContent + ' | ' + ca.textContent);
+     il.children[3].textContent.trim() === 'Status not published by the state' && il.children[4].querySelector('a').getAttribute('href') === EO_STATE_ROWS[0].url && il.children[4].querySelector('a').firstChild.textContent === 'illinois.gov' &&
+     mo.children[1].textContent === 'Governor of Missouri' && mo.children[3].textContent.trim() === 'No revocation recorded' && mo.children[4].querySelector('a').firstChild.textContent === 'sos.mo.gov' && ca.children[1].textContent === 'Governor of California' && ca.children[4].querySelector('a').firstChild.textContent === 'gov.ca.gov' && /Press release of November 3, 2025, with the order as a PDF\./.test(ca.children[2].textContent), il.textContent + ' | ' + ca.textContent);
   const long = mo.querySelector('.enf-what-long');
   ok('a state\'s own description of an order that runs long is shown four lines deep, with the whole of it in a tooltip, and a short one is shown whole', !!long && long.getAttribute('title') === EO_STATE_ROWS[1].what && long.textContent === EO_STATE_ROWS[1].what && !il.querySelector('.enf-what-long') && !ca.querySelector('.enf-what-long'), long && long.textContent.slice(0, 60));
   const notes = [...secs()[0].querySelectorAll('.leg-source')].map(p => p.textContent);
   ok('the note under the table has a paragraph for the states read: each with how many were read, since when and the latest, with every other state said to be not read; and California, which is read through its press releases, says how, in the words the file carries',
      notes.length === 3 && notes[0].endsWith(' Last order read: Executive Order 90003, published March 4, 2026.') &&
      notes[1] === 'States read so far: California (30 press releases since 2023), Illinois (50 orders since 2021), Missouri (90 orders since 2019), New York (40 orders since 2021). Every other state is not read yet, so a place that shows none may still have orders we have not added.' &&
-     notes[2] === `California: ${EO_HOW_CA}.` && [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H3,DIV,P.note,P.note,P.note,NAV', notes.join(' | ').slice(0, 400));
+     notes[2] === `California: ${EO_HOW_CA}.` && [...secs()[0].children].map(c => c.tagName + (c.classList.contains('leg-source') ? '.note' : '')).join() === 'H2,DIV,P.note,P.note,P.note,NAV', notes.join(' | ').slice(0, 400));
   ok('the map shades the states with an order listed (California, Illinois, Missouri), and the legend says what the plain ones are: none about AI where the state was read, not read yet where it was not',
      shadedNow() === 'CA,IL,MO' && legendItems() === 'None about AI, or not read yet 48 | 1 order 3 | Federal orders, not on the map 3', shadedNow() + ' | ' + legendItems());
   ok('the line under the map names both sources, the Federal Register for the President\'s orders and the states\' own pages for a governor\'s', id('legMapSource').textContent === 'Source: the Federal Register for the President\'s orders, and each state\'s own pages for a governor\'s, read every day; each order links to its own entry there.', id('legMapSource').textContent);
@@ -4717,6 +4720,189 @@ const accessibilityTests = async () => {
     ok('the stats bar still gets darker stage by stage, introduced to enacted, and none of its rules takes a shade from the map\'s new tokens',
        stages.every(Boolean) && stages.every((c, i) => !i || lum(stages[i - 1]) > lum(c)) && !/\.leg-stats[^{]*\{[^}]*--leg-map/.test(css), stages.join(' '));
   }
+
+  // ── the five small fixes from the audit's minor items (the owner's "Yes, fix those", 2026-12-10) ──────────────────────────────────────────────────────────────────────
+
+  // "Copied" is said as well as shown: a polite status line in the page and one in the policy dialog (announce() in 00-state.js, copyText() in 20-cite-export.js; WCAG 4.1.3)
+  {
+    const pg = load('index.html', '#policy');
+    await settle(10);
+    const say = id => pg.d.getElementById(id).textContent;
+    // jsdom has no clipboard, so the page falls back to a hidden textarea; select() puts the keyboard on it as Chrome's does, so that handing it back is tested too
+    pg.w.HTMLTextAreaElement.prototype.select = function () { this.focus(); };
+    pg.w.document.execCommand = () => true;
+    const page = pg.d.getElementById('statusAnnounce'), mine = pg.d.getElementById('polModalStatus'), modal = pg.d.getElementById('polModal');
+    const polite = el => !!el && el.getAttribute('role') === 'status' && el.getAttribute('aria-live') === 'polite' && el.getAttribute('aria-atomic') === 'true';
+    ok('the page has a polite status line for news that is not a view change, and the policy dialog has one of its own inside it (aria-modal hides the page\'s from a screen reader)',
+       polite(page) && polite(mine) && modal.contains(mine) && !modal.contains(page), `${!!page} | ${!!mine}`);
+    pg.d.querySelector('.pol-cat-card').click();
+    await settle(10);
+    const link = pg.d.getElementById('polCopyLink');
+    link.focus(); link.click();
+    ok('Copy link in the dialog flashes "Copied ✓" at once and speaks a moment later (the line is emptied first, so that a repeat is read again)', link.textContent === 'Copied ✓' && say('polModalStatus') === '', `${link.textContent} | "${say('polModalStatus')}"`);
+    await wait(150);
+    ok('then the dialog\'s line says "Copied to the clipboard.", and the page\'s own line stays empty (it is outside the dialog, so a screen reader would not read it)',
+       say('polModalStatus') === 'Copied to the clipboard.' && say('statusAnnounce') === '', `dialog "${say('polModalStatus')}" | page "${say('statusAnnounce')}"`);
+    ok('the keyboard is on the button again after the copy went through the hidden textarea (select() had put it on the textarea, and removing that dropped it at the top of the page)',
+       pg.d.activeElement === link, pg.d.activeElement && (pg.d.activeElement.id || pg.d.activeElement.tagName));
+    link.click();
+    ok('a second Copy a moment later is said again: the line is emptied, then filled', say('polModalStatus') === '', `"${say('polModalStatus')}"`);
+    await wait(150);
+    ok('and it is read again once it is filled', say('polModalStatus') === 'Copied to the clipboard.', `"${say('polModalStatus')}"`);
+    pg.w.document.execCommand = () => false;
+    const draft = pg.d.getElementById('polCopyDraft'), label = draft.textContent;
+    draft.focus(); draft.click();
+    await wait(150);
+    ok('a copy the browser refuses says so ("Could not copy to the clipboard.") and does not flash "Copied", which it used to do', say('polModalStatus') === 'Could not copy to the clipboard.' && draft.textContent === label && !draft.classList.contains('copied'), `"${say('polModalStatus')}" | ${draft.textContent}`);
+    pg.w.document.execCommand = undefined;
+    draft.click();
+    await wait(150);
+    ok('so does a browser with no way to copy at all (it used to do nothing, in silence)', say('polModalStatus') === 'Could not copy to the clipboard.' && draft.textContent === label, `"${say('polModalStatus')}"`);
+    pg.d.getElementById('polModalClose').click();
+    await settle(10);
+    pg.w.document.execCommand = () => true;
+    pg.d.getElementById('polSubviewLinks').click();
+    await settle(10);
+    const lc = pg.d.getElementById('polLinksCopy');
+    lc.focus(); lc.click();
+    await wait(150);
+    ok('outside a dialog the page\'s own line speaks (Links, Copy link) and the dialog\'s stays empty', say('statusAnnounce') === 'Copied to the clipboard.' && say('polModalStatus') === '', `page "${say('statusAnnounce')}" | dialog "${say('polModalStatus')}"`);
+    ok('no console errors copying', pg.errors.length === 0, pg.errors[0]);
+  }
+  {
+    const fb = load('index.html', '#about');
+    fb.d.getElementById('viewFactBank').click();
+    await settle(20);
+    let text = null;
+    fb.w.HTMLTextAreaElement.prototype.select = function () { text = this.value; };
+    fb.w.document.execCommand = () => true;
+    const btn = fb.d.querySelector('#allFactsView [data-copy]'), label = btn.textContent;
+    btn.click();
+    await wait(150);
+    ok('the Fact Bank\'s "Copy fact + citation" goes through the shared copy: it flashes its own word "Copied", says so on the page\'s line, and copies the quote with its source (it called the clipboard API directly, so a refusal did nothing)',
+       btn.textContent === 'Copied' && btn.classList.contains('copied') && fb.d.getElementById('statusAnnounce').textContent === 'Copied to the clipboard.' && /^"[^]+"\n\nSource: /.test(text || ''), `${btn.textContent} | "${fb.d.getElementById('statusAnnounce').textContent}" | ${(text || '').slice(0, 40)}`);
+    fb.w.document.execCommand = () => false;
+    btn.click();
+    await wait(150);
+    ok('and a copy the browser refuses is said too, with the label left as it was', fb.d.getElementById('statusAnnounce').textContent === 'Could not copy to the clipboard.' && btn.textContent === 'Copied', `"${fb.d.getElementById('statusAnnounce').textContent}" | ${btn.textContent} (was ${label})`);
+    ok('no console errors copying a fact', fb.errors.length === 0, fb.errors[0]);
+  }
+
+  // links that read the same: each is named for what it opens, after its visible words (WCAG 2.4.4; the name still begins with what is printed, 2.5.3)
+  {
+    // a name must mean one place: two links with the same name go to the same address
+    const oneTarget = links => { const seen = {}; links.forEach(a => { (seen[a.textContent] = seen[a.textContent] || new Set()).add(a.getAttribute('href')); }); return Object.entries(seen).filter(([, hrefs]) => hrefs.size > 1).map(([n]) => n); };
+    const pp = load('index.html', '#papers');
+    await settle(40);
+    const facts = [...pp.d.querySelectorAll('#cardsGrid .src-facts:not([hidden])')];
+    const titleOfRow = a => a.closest('.src-row').querySelector('.src-title').textContent.trim();
+    ok('every "N Facts →" link on a page of Papers is named for its paper after the visible words, and no name stands for two places (thirty-odd of them read "3 Facts →")',
+       facts.length > 20 && facts.every(a => /^\d+ Facts? →$/.test(a.firstChild.textContent) && a.textContent === a.firstChild.textContent + ' from ' + titleOfRow(a) && !!a.querySelector('.sr-only')) && oneTarget(facts).length === 0, `${facts.length} links; ${oneTarget(facts).slice(0, 2)}`);
+    const fb = load('index.html', '#about');
+    fb.d.getElementById('viewFactBank').click();
+    await settle(20);
+    const sums = [...fb.d.querySelectorAll('#allFactsView a.act-btn')].filter(a => /^View Summary/.test(a.textContent));
+    const paper = a => { const box = a.closest('.g-head') || a.closest('.fact-card'); return box.querySelector('.g-title, .fc-source-title').textContent.trim(); };
+    ok('every "View Summary →" in the Fact Bank (on a card, on a source band, on a source header) is named for its paper after the visible words, and no name stands for two places',
+       sums.length > 20 && sums.every(a => a.firstChild.textContent === 'View Summary →' && a.textContent === 'View Summary → of ' + paper(a) && !!a.querySelector('.sr-only')) && oneTarget(sums).length === 0, `${sums.length} links; ${oneTarget(sums).slice(0, 2)}`);
+    const lg = load('index.html', '#legislation');
+    await settle(40);
+    const bills = [...lg.d.querySelectorAll('#legBillsTable tbody tr')].map(tr => ({ jur: tr.children[0].textContent.trim(), bill: tr.querySelector('.leg-num').textContent.trim(), a: tr.querySelector('td:last-child a') })).filter(r => r.a);
+    const billName = r => (r.jur === 'Federal' ? '' : r.jur + ' ') + r.bill;
+    ok('each source link in the bills table is named for its bill after the visible words ("Congress.gov for S. 5785"; a state\'s with its state), so ten rows are not ten of one name (Congress.gov, Legislature)',
+       bills.length >= 5 && bills.every(r => !!r.a.querySelector('.sr-only') && /^\S/.test(r.a.firstChild.textContent) && r.a.textContent === r.a.firstChild.textContent + ' for ' + billName(r)) && oneTarget(bills.map(r => r.a)).length === 0, `${bills.length} links; ${bills.slice(0, 2).map(r => r.a.textContent)}`);
+    const od = load('index.html', '#orders');
+    await settle(20);
+    const orders = [...od.d.querySelectorAll('#enfLists tbody tr')].map(tr => ({ title: tr.querySelector('.enf-title').textContent.trim(), a: tr.querySelector('td:last-child a') })).filter(r => r.a);
+    ok('each source link in the executive orders and enforcement lists is named for its matter after the host ("governor.utah.gov for Executive Order 2026-08: ..."), so the hosts that repeat are told apart',
+       orders.length >= 5 && orders.every(r => !!r.a.querySelector('.sr-only') && r.a.textContent === r.a.firstChild.textContent + ' for ' + r.title) && oneTarget(orders.map(r => r.a)).length === 0, `${orders.length} links; ${orders.slice(0, 1).map(r => r.a.textContent)}`);
+    ok('no console errors with the longer names', [pp, fb, lg, od].every(p => p.errors.length === 0), [pp, fb, lg, od].map(p => p.errors[0]).filter(Boolean)[0]);
+  }
+
+  // the page's title says which view is open (setView, 70-render.js; WCAG 2.4.2)
+  {
+    const pg = load('index.html', '#about');
+    await settle(5);
+    const site = pg.d.title, titles = { about: site };
+    ok('About, the home page, keeps the site\'s name as its title', site === 'AI Tracker: Research and Policy', site);
+    const routes = ['#papers', '#fact-bank', '#brief', '#policy', '#legislation', '#orders', '#enforcement', '#all'];
+    for (const h of routes) {
+      pg.w.location.hash = h;
+      await wait(60);
+      await settle(5);
+      const name = pg.d.getElementById('viewAnnounce').textContent.replace(/ view$/, '');
+      titles[h] = pg.d.title;
+      if (pg.d.title !== name + ' | ' + site) titles['wrong ' + h] = `${pg.d.title} (the view announces "${name}")`;
+    }
+    ok('every other view puts its own name before the site\'s ("Fact Bank | AI Tracker: Research and Policy"), the name a screen reader is told on a view change', !Object.keys(titles).some(k => /^wrong/.test(k)), JSON.stringify(titles));
+    ok('so no two views have the same title', new Set(Object.values(titles)).size === Object.values(titles).length, JSON.stringify(titles));
+    pg.w.location.hash = '#about';
+    await wait(60);
+    await settle(5);
+    ok('and going back to About puts the site\'s own title back', pg.d.title === site, pg.d.title);
+  }
+
+  // the outline of headings (a screen reader's way down a page)
+  {
+    const lk = load('index.html', '#links');
+    await settle(20);
+    const view = lk.d.querySelector('.pol-links');   // the stage and, under it, "Why they are linked"
+    const levels = [...view.querySelectorAll('h1, h2, h3, h4, h5, h6, [role="heading"]')].map(h => /^H\d$/.test(h.tagName) ? +h.tagName[1] : +h.getAttribute('aria-level'));
+    let prev = 2, skips = 0;   // the tab's own h2 (the question under the masthead) comes first
+    levels.forEach(l => { if (l > prev + 1) skips++; prev = l; });
+    ok('the Links view\'s headings are all level 3 under the tab\'s h2, and none skips a level: its column labels and "Why they are linked" as the policy\'s name in the middle (the labels were level 4, so a screen reader\'s heading list went h2, h4, h3)', levels.length >= 4 && skips === 0 && levels.every(l => l === 3), levels.join(','));
+    const all = load('index.html', '#all');
+    await settle(40);
+    const titleOf = id => { const e = all.d.getElementById(id); return e ? e.tagName : 'missing'; };
+    ok('on All the Bills, Executive orders and Enforcement lists have titles of the same level, h2 (the two lists were h3, so a screen reader\'s outline put them under Bills)',
+       titleOf('legBillsTitle') === 'H2' && titleOf('enfTitle-order') === 'H2' && titleOf('enfTitle-enforcement') === 'H2', `${titleOf('legBillsTitle')} ${titleOf('enfTitle-order')} ${titleOf('enfTitle-enforcement')}`);
+    const ld = load('index.html', '#policy');
+    await settle(10);
+    const areas = [...ld.d.querySelectorAll('#policyArea .pol-cat-row-title')];
+    ok('each area of the Landscape is named by a heading (h3 under the tab\'s h2), so a screen-reader user can go from area to area; it was a plain div', areas.length >= 4 && areas.every(h => h.tagName === 'H3' && /\S/.test(h.textContent)), areas.map(h => h.tagName).join());
+    const pp = load('index.html', '#papers');
+    await settle(40);
+    const rows = [...pp.d.querySelectorAll('#cardsGrid .src-row')];
+    ok('each Papers row is headed by an h3 that holds its toggle button and not its facts link, so a screen reader can go from paper to paper by heading',
+       rows.length > 20 && rows.every(r => { const h = r.querySelector('h3.src-h'); return !!h && h.querySelectorAll('button.src-toggle').length === 1 && !h.querySelector('a') && h.textContent.includes(r.querySelector('.src-title').textContent.trim()) && r.querySelector('.src-head').contains(h); }), `${rows.length} rows`);
+    const toggle = rows[0].querySelector('.src-toggle');
+    toggle.click();
+    ok('the heading changes nothing about how the row opens: the button still opens and folds it and says which', rows[0].classList.contains('open') && toggle.getAttribute('aria-expanded') === 'true' && !rows[0].querySelector('.src-body').hidden, `${rows[0].className} | ${toggle.getAttribute('aria-expanded')}`);
+    const css = [...pp.d.querySelectorAll('style')].map(el => el.textContent).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    ok('the two new kinds of heading take nothing from a heading\'s own style: no margin, and the page\'s type for the Papers frame (the rows and areas look as they did)',
+       /\.src-h\s*\{[^}]*margin:\s*0[^}]*font:\s*inherit/.test(css) && /\.pol-cat-row-title\s*\{[^}]*margin:\s*0/.test(css), '');
+    ok('a Fact Bank card\'s collapsed details are the containing block of what is positioned inside them (position:relative on .dinner): overflow:hidden clips an absolutely positioned child only that way, so without it the hidden words of the last card\'s View Summary link hung below the page and added 150px of empty scroll (found in the browser; jsdom has no layout, so the rule itself is pinned)',
+       /#factBankArea \.details > \.dinner \{[^}]*position:\s*relative/.test(css), '');
+    ok('no console errors with the headings', [lk, all, ld, pp].every(p => p.errors.length === 0), [lk, all, ld, pp].map(p => p.errors[0]).filter(Boolean)[0]);
+  }
+
+  // the arrow keys on the five view buttons (70-render.js): they say "tab", so the arrows have to work
+  {
+    const { w, d } = load('index.html', '#about');
+    await settle(5);
+    const tabs = [...d.querySelectorAll('.header-nav-btn[data-view]')];
+    const press = (key, init = {}, target) => { const ev = new w.KeyboardEvent('keydown', Object.assign({ key, bubbles: true, cancelable: true }, init)); (target || d.activeElement).dispatchEvent(ev); return ev; };
+    const here = () => d.activeElement && d.activeElement.id;
+    const ids = tabs.map(t => t.id), view = d.body.className, hash = w.location.hash;
+    ok('there are five view buttons, in the order they are drawn', tabs.length === 5 && ids.join() === 'viewFactBank,viewCards,viewAgenda,viewPolicy,viewGovernment', ids.join());
+    tabs[0].focus();
+    const walked = [];
+    for (let i = 0; i < 5; i++) { const ev = press('ArrowRight'); walked.push(here() + (ev.defaultPrevented ? '' : '!')); }
+    ok('Right moves the focus along the five and from the last back to the first', walked.join() === ids.slice(1).concat(ids[0]).join(), walked.join());
+    const back = press('ArrowLeft');
+    ok('Left from the first goes to the last, and a move is not left to scroll the page', here() === ids[4] && back.defaultPrevented, here());
+    press('Home');
+    const home = here();
+    press('End');
+    ok('Home goes to the first and End to the last', home === ids[0] && here() === ids[4], `${home} | ${here()}`);
+    ok('only the focus moves: no view is opened, the address is as it was, and all five are still in the Tab order (no roving tabindex)', d.body.className === view && w.location.hash === hash && tabs.every(t => !t.hasAttribute('tabindex')), `${d.body.className} | ${w.location.hash}`);
+    tabs[1].focus();
+    const alt = press('ArrowRight', { altKey: true }), shift = press('ArrowRight', { shiftKey: true });
+    ok('a key with Alt or Shift is left to the browser (Alt+Left is Back)', here() === ids[1] && !alt.defaultPrevented && !shift.defaultPrevented, here());
+    const box = d.getElementById('ppSearch'), kept = d.activeElement;
+    const typed = press('ArrowRight', {}, box);   // aimed at the box itself: a key pressed there has the box as its target
+    ok('the arrows keep their ordinary job in a search box: they are not taken, and the focus is not moved to a view button', !!box && !typed.defaultPrevented && d.activeElement === kept, `${here()} | prevented ${typed.defaultPrevented}`);
+  }
 };
 
 /* ── lazy payload ───────────────────────────────────────────────────────────
@@ -4756,7 +4942,7 @@ const accessibilityTests = async () => {
      [...d.querySelectorAll('#allFactsView .fact-card')].every(c => c.firstElementChild.matches('.fc-source') && c.querySelector('.fc-source-title').textContent.trim().length > 0 &&
        !!c.querySelector('.fc-source-by .fc-author') && c.querySelector('.fc-source-by .fc-author').textContent.trim().length > 0 && !c.querySelector('.fc-head .fc-src')));
   ok('every source band carries a View Summary button to its own paper (the button a source header has), the same link as the card\'s expanded actions',
-     [...d.querySelectorAll('#allFactsView .fact-card')].every(c => { const b = c.querySelector('.fc-source > a.act-btn'), a = c.querySelector('.fc-actions a.act-btn'); return !!b && b.textContent.trim() === 'View Summary →' && !!a && b.getAttribute('href') === a.getAttribute('href'); }));
+     [...d.querySelectorAll('#allFactsView .fact-card')].every(c => { const b = c.querySelector('.fc-source > a.act-btn'), a = c.querySelector('.fc-actions a.act-btn'); return !!b && b.textContent.trim().startsWith('View Summary →') && !!a && b.getAttribute('href') === a.getAttribute('href'); }));
   ok('every fact card shows both ratings as bars up front, with Truth amber only when it is 2 or lower',
      [...d.querySelectorAll('#allFactsView .fact-card')].every(c => {
        const bars = c.querySelectorAll('.fc-head .fc-bar');
@@ -4783,7 +4969,7 @@ const accessibilityTests = async () => {
   ok('every fact card offers "View Summary", linking to its source entry',
      [...d.querySelectorAll('#allFactsView .fact-card')].every(c => {
        const a = c.querySelector('.details .fc-actions a.act-btn');
-       return !!a && a.textContent.trim() === 'View Summary →' && /^#entry\/[^/]+$/.test(a.getAttribute('href'));
+       return !!a && a.textContent.trim().startsWith('View Summary →') && /^#entry\/[^/]+$/.test(a.getAttribute('href'));
      }));
   ok('the surrounding paragraph is a panel like Methods & sourcing, with its label on the summary row',
      [...d.querySelectorAll('#allFactsView .fact-card')].every(c => {
@@ -4887,7 +5073,7 @@ const accessibilityTests = async () => {
          const next = h && h.nextElementSibling;
          return !!h && !!h.querySelector('h3.g-title').textContent.trim() && !!h.querySelector('.g-meta .fc-author') &&
            /^\d+ facts$/.test(h.querySelector('.g-count').textContent) &&
-           h.querySelector('a.act-btn').textContent === 'View Summary →' && /^#entry\/\d+$/.test(h.querySelector('a.act-btn').getAttribute('href')) &&
+           h.querySelector('a.act-btn').firstChild.textContent === 'View Summary →' && /^#entry\/\d+$/.test(h.querySelector('a.act-btn').getAttribute('href')) &&
            !!next && next.classList.contains('cwrap') && pidOf(next) === headPid(h);
        })());
     /* A pinned header's rounded top corners are cutouts, and the cards scrolling behind it showed their own square corners (and the green rule down their left
