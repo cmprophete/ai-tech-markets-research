@@ -2365,8 +2365,8 @@ const linksStart = F => { const reach = id => new Set([...F.pair[id], ...F.riv[i
   ok('the VS on the gold burst is readable: dark (the headline colour) on the gold, not white (2.6:1), at 4.5:1 or better, and the white on the grey burst is too (a pair that works well together has no burst, so no white on navy any more)',
      /\.pol-cmp-fight \.pol-cmp-burst-text \{ fill: var\(--headline\); \}/.test(bare) && /\.pol-cmp-burst-text \{[^}]*fill: #fff/.test(bare) && /\.pol-cmp-team \.pol-cmp-burst-shape \{ fill: var\(--navy\); \}/.test(bare) && vs >= 4.5 && qm >= 4.5, `${vs.toFixed(2)} / ${qm.toFixed(2)}`);
   const onBeige = ratio(tok('text'), tok('beige')), mutedOnBeige = ratio(tok('muted'), tok('beige')), mutedOnCard = ratio(tok('muted'), tok('light-beige'));
-  ok('the small text on the beige name boxes is the body colour (8.7:1), not the grey (4.3:1 there), and the grey that is left is on the card, where it is 4.5:1 or better',
-     /\.pol-cmp-announce \{[^}]*color: var\(--text\)/.test(bare) && /\.pol-cmp-areaname \{[^}]*color: var\(--text\)/.test(bare) && onBeige >= 4.5 && mutedOnBeige < 4.5 && mutedOnCard >= 4.5, `${onBeige.toFixed(2)} / ${mutedOnBeige.toFixed(2)} / ${mutedOnCard.toFixed(2)}`);
+  ok('the small text on the beige name boxes is the body colour (8.7:1), which replaced a grey that was 4.3:1 there; the grey was darkened on 2026-12-09 and now clears 4.5:1 on the beige and on the card both, so wherever it is left it passes',
+     /\.pol-cmp-announce \{[^}]*color: var\(--text\)/.test(bare) && /\.pol-cmp-areaname \{[^}]*color: var\(--text\)/.test(bare) && onBeige >= 4.5 && mutedOnBeige >= 4.5 && mutedOnCard >= 4.5, `${onBeige.toFixed(2)} / ${mutedOnBeige.toFixed(2)} / ${mutedOnCard.toFixed(2)}`);
   const sizes = [...bare.matchAll(/font-size:\s*([\d.]+)px/g)].map(m => +m[1]);
   ok('nothing in the Compare styles is under 12px (it had 11px labels, and 7% of the text was 11 or 12px), and the smallest text is the site\'s 13px notes size or the 12px labels', sizes.length > 10 && Math.min(...sizes) >= 12, 'smallest ' + Math.min(...sizes) + 'px');
   ok('the keyboard focus ring is the site\'s navy, 2px, on the ring and on a sample (the green one was 2.6:1), and nothing in the Compare styles draws a green outline',
@@ -4514,6 +4514,162 @@ const syncedTextTests = async () => {
      odd.w.eval('POLICY_DATA.length') === base.w.eval('POLICY_DATA.length') && !odd.w.eval('POLICY_DATA.some(p => p.title === "Nobody")') && odd.errors.length === 0, odd.errors[0]);
 };
 
+/* ── keyboard and screen reader: what the accessibility audit changed (2026-12-09) ──────────────────────────────────────────
+   A WCAG 2.1 AA audit of the page found what a mouse reader never meets: the Landscape's tiles were divs that a keyboard could not reach, a Fact Bank card was one large role="button" with a link and two
+   buttons inside it (and every folded card kept its details in the tab order), the title link's aria-label hid its own words, the skip link wrote #mainContent into the address, and Shift+Tab up a list left a
+   card behind the bars stuck at the top of the window. These checks hold the markup and the state. jsdom has no layout and no real keyboard, so the last of them is given, by hand, the answers the browser
+   would give (where each thing is drawn). The rings (focus.css, filterbar.css) were looked at in Chrome with real key presses: nothing here can see them. The last block holds the numbers behind the two colour changes the
+   owner chose from a sketch the same day (the grey of the captions, and the edge of the search boxes and dropdowns), read from the built page's own CSS. */
+const accessibilityTests = async () => {
+  // the Landscape's tiles
+  {
+    const { w, d, errors } = load('index.html', '#policy');
+    const tiles = [...d.querySelectorAll('#policyArea .pol-cat-card')];
+    ok('every policy tile of the Landscape is a real button, so the keyboard reaches it and a screen reader announces it as one (they were divs with a click handler)',
+       tiles.length > 0 && tiles.every(t => t.tagName === 'BUTTON' && t.type === 'button' && !t.hasAttribute('role') && !t.hasAttribute('tabindex')), `${tiles.length} tiles, ${tiles.filter(t => t.tagName !== 'BUTTON').length} not buttons`);
+    const titleOf = t => t.querySelector('.pol-cat-card-title').textContent.trim();
+    ok('each tile button is named by its policy\'s title, and its arrow is hidden from a screen reader',
+       tiles.every(t => !!t.querySelector('.pol-cat-card-title') && titleOf(t).length > 0 && t.querySelector('.pol-cat-card-arrow').getAttribute('aria-hidden') === 'true'));
+    const tile = tiles[0];
+    tile.click();   // jsdom, like Safari and Firefox on a Mac, does not focus a button that is clicked: the tile has to, or the dialog has nowhere to give the focus back to
+    await settle(10);
+    const modal = d.getElementById('polModal');
+    ok('pressing a tile opens its policy and puts the focus in the dialog',
+       modal.classList.contains('open') && d.getElementById('polModalTitle').textContent === titleOf(tile) && d.activeElement === d.getElementById('polModalClose'),
+       `${modal.classList.contains('open')} | ${d.activeElement && (d.activeElement.id || d.activeElement.tagName)}`);
+    d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    ok('Escape closes it and gives the focus back to the tile that opened it, though the click did not focus it',
+       !modal.classList.contains('open') && d.activeElement === tile, `${modal.classList.contains('open')} | ${d.activeElement && (d.activeElement.id || d.activeElement.className || d.activeElement.tagName)}`);
+    await settle(10);
+    ok('no console errors opening and closing a tile', errors.length === 0, errors[0]);
+  }
+
+  // the title link and the skip link
+  {
+    const { w, d } = load('index.html', '#policy');
+    const home = d.getElementById('homeTitleLink');
+    ok('the title link is named by its own words: an aria-label on it hid them (the heading read as "Home: about this site")',
+       !!home && !home.hasAttribute('aria-label') && /\S/.test(home.textContent), home && home.getAttribute('aria-label'));
+    const skip = d.querySelector('.skip-link'), main = d.getElementById('mainContent'), before = w.location.hash;
+    const ev = new w.MouseEvent('click', { bubbles: true, cancelable: true });
+    skip.dispatchEvent(ev);
+    ok('the skip link moves the focus to the main content and leaves the address alone (it wrote #mainContent into it, and a reload or a shared link then opened About)',
+       ev.defaultPrevented && d.activeElement === main && w.location.hash === before, `${ev.defaultPrevented} | ${d.activeElement && (d.activeElement.id || d.activeElement.tagName)} | ${before} then ${w.location.hash}`);
+  }
+
+  // a Fact Bank card
+  {
+    const { w, d, errors } = load('index.html', '#about');
+    click(w, d, 'viewFactBank');
+    await settle(10);
+    const cards = [...d.querySelectorAll('#allFactsView .fact-card')];
+    const btnOf = c => c.querySelector('.expand-hint');
+    ok('a fact card is not itself a button (no role, no tabindex): it holds one control that opens it, a real button named for its fact, so its link and its buttons are not inside a button',
+       cards.length > 0 && cards.every(c => !c.hasAttribute('role') && !c.hasAttribute('tabindex') && c.querySelectorAll('.expand-hint').length === 1 && btnOf(c).tagName === 'BUTTON' && btnOf(c).type === 'button' &&
+         /^Details and sources: \S/.test(btnOf(c).getAttribute('aria-label') || '') && btnOf(c).getAttribute('aria-label').length <= 100), `${cards.length} cards`);
+    ok('the button says the card is closed and which element it controls, the card\'s own details',
+       cards.every(c => { const b = btnOf(c), id = b.getAttribute('aria-controls'); return b.getAttribute('aria-expanded') === 'false' && !!id && d.getElementById(id) === c.querySelector('.details'); }));
+    const c0 = cards[0], b0 = btnOf(c0), inner = c0.querySelector('.details > .dinner');
+    const seen = () => w.getComputedStyle(inner).visibility;
+    ok('a folded card\'s details are hidden from the keyboard and from a screen reader (visibility), not only folded to no height', seen() === 'hidden', seen());
+    b0.click();
+    await settle(10);
+    ok('pressing the button opens the card: aria-expanded says so and the details are exposed',
+       c0.classList.contains('open') && b0.getAttribute('aria-expanded') === 'true' && seen() === 'visible', `${c0.classList.contains('open')} | ${b0.getAttribute('aria-expanded')} | ${seen()}`);
+    b0.click();
+    ok('pressing it again folds the card and hides the details again',
+       !c0.classList.contains('open') && b0.getAttribute('aria-expanded') === 'false' && seen() === 'hidden', `${c0.classList.contains('open')} | ${b0.getAttribute('aria-expanded')} | ${seen()}`);
+    c0.querySelector('.fact-quote').click();
+    ok('a click anywhere on the card still opens it, and the button follows', c0.classList.contains('open') && b0.getAttribute('aria-expanded') === 'true');
+    c0.querySelector('.fact-quote').click();
+    await settle(10);
+    ok('no console errors opening and folding a card', errors.length === 0, errors[0]);
+  }
+
+  // the correction after a keyboard move (keepFocusClear, src/js/00-state.js)
+  {
+    const { w, d } = load('index.html', '#about');
+    const scrolls = [];
+    w.scrollBy = (x, y) => { scrolls.push([x, y]); };   // jsdom has none, and the page calls window.scrollBy
+    const rect = (top, bottom) => ({ top, bottom, height: bottom - top, left: 0, right: 600, width: 600 });
+    const bar = (top, bottom) => { const b = d.createElement('div'); b.style.position = 'sticky'; b.getBoundingClientRect = () => rect(top, bottom); d.body.appendChild(b); return b; };
+    const control = (top, { keyboard = true, parent = d.body } = {}) => {
+      const c = d.createElement('button'); c.textContent = 'x';
+      c.getBoundingClientRect = () => rect(top, top + 30);
+      c.matches = sel => sel === ':focus-visible' ? keyboard : w.Element.prototype.matches.call(c, sel);   // a keyboard move or a click: jsdom cannot tell them apart, so each control says which
+      parent.appendChild(c);
+      return c;
+    };
+    // focus a control with `layers` drawn over the top of the window (each [the height its bottom edge is at, the element], from the top down; below them the control itself shows) and say what the page scrolled
+    const press = async (el, layers) => {
+      scrolls.length = 0;
+      d.elementFromPoint = (x, y) => { for (const [bottom, node] of layers) if (y < bottom) return node; return el; };
+      el.focus();
+      await settle(10);
+      el.blur();
+      return JSON.stringify(scrolls);
+    };
+    const barA = bar(0, 210);
+    let got = await press(control(100), [[210, barA]]);
+    ok('a control that a keyboard move leaves behind a sticky bar is scrolled up until its top is 8px below the bar', got === JSON.stringify([[0, 100 - (210 + 8)]]), got);
+    const tb = bar(0, 130), ch = bar(130, 210);
+    got = await press(control(100), [[130, tb], [210, ch]]);
+    ok('bars stacked one under the other are cleared together: the control ends 8px below the lowest', got === JSON.stringify([[0, 100 - (210 + 8)]]), got);
+    got = await press(control(300), [[210, barA]]);
+    ok('a control already below the bars is left where it is', got === '[]', got);
+    const inBar = bar(0, 90);
+    got = await press(control(20, { parent: inBar }), [[90, inBar]]);
+    ok('a control inside a stuck bar is left where it is (it is the bar that is in the way, and it moves with the page)', got === '[]', got);
+    got = await press(control(100, { keyboard: false }), [[210, barA]]);
+    ok('a click is left alone: only a keyboard move scrolls, so the page never jumps under the pointer', got === '[]', got);
+    const tall = bar(0, 900);
+    got = await press(control(100), [[900, tall]]);
+    ok('a move of a whole window or more is not made (that is a container the browser put there on purpose, such as a list taking focus after a page change)', got === '[]', got);
+    const dlg = d.createElement('div'); dlg.setAttribute('role', 'dialog'); d.body.appendChild(dlg);
+    got = await press(control(100, { parent: dlg }), [[210, barA]]);
+    ok('a control inside a dialog is left to the dialog', got === '[]', got);
+  }
+
+  // the grey text and the edges of the search boxes and dropdowns (tokens.css, filterbar.css, legislation.css, cards.css): the owner chose both from a sketch the same day
+  {
+    const { d } = load('index.html', '#about');
+    const css = [...d.querySelectorAll('style')].map(el => el.textContent).join('\n').replace(/\/\*[\s\S]*?\*\//g, '');
+    const token = name => { const m = new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})\\b').exec(css); return m ? m[1].toLowerCase() : ''; };
+    const lum = h => { const c = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const rule = re => { const m = re.exec(css); return m ? m[1] : ''; };
+    // the eight backgrounds the grey text sits on, as measured in the page on 2026-12-09: the About note, the page, the Landscape's area tints (colour-mix results, so their final colours are written out), the cards and the table header strips
+    const under = ['#efeddf', '#f4f2e4', '#f4f0e8', '#f6f8ec', '#f2f1e9', '#fefaeb', '#fffdf2', '#eeede5'];
+    const muted = token('muted'), edge = token('field-border'), page = token('beige'), fill = token('light-beige');
+    const worst = Math.min(...under.map(b => ratio(muted, b)));
+    ok('the grey of captions, counts and source lines (--muted) clears 4.5:1 on every background it sits on (it was 4.08:1 on the About note and the table headers)', worst >= 4.5, `${muted}: ${worst.toFixed(2)}:1`);
+    ok('the edge of a search box or a dropdown (--field-border) clears 3:1 against the page and against the field\'s own fill (WCAG 1.4.11; the light grey divider was 1.43:1)',
+       ratio(edge, page) >= 3 && ratio(edge, fill) >= 3, `${edge}: ${ratio(edge, page).toFixed(2)}:1 on the page, ${ratio(edge, fill).toFixed(2)}:1 on the fill`);
+    ok('the dividers of cards, tables and rules are still the light grey: only a control\'s edge was darkened', token('divider') === '#caccd4' && /--border:\s*var\(--divider\)/.test(css), token('divider'));
+    const rules = {
+      'the search box in a filter bar': rule(/\.controls input\[type="search"\]\s*\{([^}]*)\}/),
+      'the dropdown in a filter bar': rule(/\.controls select\s*\{([^}]*)\}/),
+      'the Show menu of Government action': rule(/\.leg-select\s*\{([^}]*)\}/),
+      'the search box rule that is not scoped to a bar': rule(/(?:^|[}\n])\s*input\[type="search"\]\s*\{([^}]*)\}/),
+    };
+    const loose = Object.entries(rules).filter(([, b]) => !/border:\s*1px solid var\(--field-border\)/.test(b) || /var\(--(divider|border)\)/.test(b)).map(([k]) => k);
+    ok('every rule that draws the edge of a search box or a dropdown takes it from --field-border, and none from the divider grey', Object.keys(rules).length === 4 && loose.length === 0, loose.join(' | '));
+    const hint = rule(/\.controls input\[type="search"\]::placeholder\s*\{([^}]*)\}/);
+    ok('the search hint is the muted grey at full strength: it was the text colour at half strength, 2.58:1 on the field (and the opacity is set outright, as Firefox dims a placeholder on its own)',
+       /color:\s*var\(--muted\)/.test(hint) && /opacity:\s*1\b/.test(hint), hint.trim());
+    ok('the hint clears 4.5:1 on the field\'s fill', ratio(muted, fill) >= 4.5, `${ratio(muted, fill).toFixed(2)}:1`);
+    const covered = '.controls select, .controls input[type="search"], .leg-select';
+    const fields = [...d.querySelectorAll('select, input[type="search"]')];
+    ok('every dropdown and search box in the page is one of the kinds those rules cover (12 dropdowns and 4 search boxes before the Compare and Links pickers are drawn)',
+       fields.length === 16 && fields.every(f => f.matches(covered)), `${fields.length} fields; not covered: ${fields.filter(f => !f.matches(covered)).map(f => f.id).join(', ')}`);
+    // the pickers that the Compare and Links views draw
+    const cmp = load('index.html', '#compare'), lnk = load('index.html', '#links');
+    await settle(10);
+    const pickers = [...cmp.d.querySelectorAll('#polCmpA, #polCmpB'), ...lnk.d.querySelectorAll('#polLinksPick')];
+    ok('the Compare pair of menus and the Links "Start from" menu sit in a filter bar, so they get the same edge', pickers.length === 3 && pickers.every(p => p.matches('.controls select')), `${pickers.length} pickers`);
+  }
+};
+
 /* ── lazy payload ───────────────────────────────────────────────────────────
    The Fact Bank data is fetched on first open rather than at page load. Assert
    both halves: absent at load, and present and rendered after the view is
@@ -4528,6 +4684,7 @@ const syncedTextTests = async () => {
   if (compareAddressTests) await compareAddressTests();   // the Compare checks that wait for the browser's Back or a typed address (set up in the Compare block)
   if (linksAddressTests) await linksAddressTests();   // the Links checks that wait for the browser's Back or a typed address (set up in the Links address block)
   await syncedTextTests();
+  await accessibilityTests();
   const { w, d, errors } = load('index.html', '#about');
 
   ok('Fact Bank payload is NOT loaded at page load', typeof w.FACT_BANK_LOADED === 'undefined' &&
