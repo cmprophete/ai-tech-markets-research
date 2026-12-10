@@ -235,7 +235,8 @@
   function enfSection(k, rows, emptyText, scope) {
     const pages = Math.max(1, Math.ceil(rows.length / LEG_PAGE_SIZE)), page = enfView.pages[k.kind] = Math.min(Math.max(1, enfView.pages[k.kind] || 1), pages);
     const shown = rows.slice((page - 1) * LEG_PAGE_SIZE, page * LEG_PAGE_SIZE);
-    return `<section class="leg-section" data-kind="${k.kind}"><h3 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${enfUnread(k) && !rows.length ? 'not read yet' : enfCountWords(k, rows)}</span></h3>` +
+    // An h2, as the Bills title is (60-legislation.html): on All the three lists are peers, and at h3 a screen reader's outline put the orders and the cases under Bills (the accessibility audit, 2026-12-09).
+    return `<section class="leg-section" data-kind="${k.kind}"><h2 class="leg-section-title" id="enfTitle-${k.kind}"><span class="leg-scope leg-scope--title">${scope} · ${enfUnread(k) && !rows.length ? 'not read yet' : enfCountWords(k, rows)}</span></h2>` +
       `<div class="leg-table-wrap" id="enfTable-${k.kind}" tabindex="-1">${legTable(k.cols || ['Date', 'Who acted', 'Matter', 'Outcome', 'Source'], shown.map(a => enfRow(a, k)), emptyText, 'leg-table--enf')}</div>${enfNote(k).map(t => `<p class="leg-source">${escapeHTML(t)}</p>`).join('')}<nav class="pager" data-kind="${k.kind}" hidden></nav></section>`;
   }
   // The pagers are drawn once the sections are in the document (renderPager writes into a <nav>); counts is each kind's number of rows in view.
@@ -263,9 +264,11 @@
     const outcome = a.outcome ? escapeHTML(a.outcome) + (status ? `<div class="leg-status-note">${status}</div>` : '') : (status || LEG_DASH);
     // A list that holds more than one kind says which each row is, in plain words under who acted ("Key case", "Enforcement action"): the section no longer says it (a plain label, not a pill: the owner's preference, 2026-11-17).
     const kind = k && enfKindsOf(k).length > 1 ? `<div class="leg-status-note">${escapeHTML(capitalizeFirst(enfKindOf(a).one))}</div>` : '';
+    // The source link's visible words are the host ("gov.ca.gov"), the same on several rows, so the row's matter follows them, hidden: a screen reader's list of links then tells them apart (the name still begins with the visible words, WCAG 2.5.3).
+    const sourceLink = url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(host)}<span class="sr-only"> for ${escapeHTML(a.title || a.id)}</span></a>` : LEG_DASH;
     return `<tr data-id="${escapeHTML(a.id)}"><td>${escapeHTML(legDateLong(a.date) || a.date || '')}</td><td>${escapeHTML(a.body || '')}${kind}</td>` +
       `<td class="leg-col-matter"><div class="enf-title">${escapeHTML(a.title || a.id)}</div>${a.what ? (String(a.what).length > ENF_WHAT_LONG ? `<div class="enf-what-long" title="${escapeHTML(a.what)}">${escapeHTML(a.what)}</div>` : `<div>${escapeHTML(a.what)}</div>`) : ''}${topics.length ? `<div class="leg-status-note">Topics: ${topics.join(', ')}</div>` : ''}</td>` +
-      `<td>${outcome}</td><td>${url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(host)}</a>` : LEG_DASH}</td></tr>`;
+      `<td>${outcome}</td><td>${sourceLink}</td></tr>`;
   }
 
   // How many rows of a kind are listed in the place chosen, before the search and the topics: what an empty list needs to know to say "match the search" rather than "none listed".
