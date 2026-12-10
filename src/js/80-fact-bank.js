@@ -203,9 +203,17 @@
     function sourceBandHTML(p, f) {
       return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
     }
+    /* What the expand button says to a screen reader: its purpose, then the start of the fact, so the fifty on a page can be told apart when a reader tabs from one to the next. */
+    function expandLabel(f) {
+      const t = String(f.fact == null ? '' : f.fact).replace(/\s+/g, ' ').trim();
+      return 'Details and sources: ' + (t.length > 70 ? t.slice(0, 70).replace(/\s+\S*$/, '') + '\u2026' : t);
+    }
     /* Card header, under the verbatim quote. Left: the category pills. Right: the two rating bars, stacked
        so they share a left edge and sit at the same x on every card; a reader can scan
-       down the column and compare the two ratings. Then the expand chevron. */
+       down the column and compare the two ratings. Then the expand chevron, which is the card's one button for the
+       keyboard and for a screen reader: the card is not a button itself, because it holds links and a button of its own
+       (the accessibility audit, 2026-12-09, found a button holding four controls, named by all of the card's text). A click
+       anywhere else on the card still opens it, for the mouse (handleCardEvents). */
     function headHTML(f, p) {
       return `<div class="fc-head">
         <div class="fc-head-main">
@@ -215,7 +223,7 @@
           <span class="fc-rate-lbl">Political noteworthiness</span>${barHTML(f.political, false)}
           <span class="fc-rate-lbl">Truth</span>${barHTML(f.truth, f.truth <= 2)}
         </div>
-        <span class="expand-hint"><span class="ui-chevron chev" aria-hidden="true"></span></span>
+        <button type="button" class="expand-hint" aria-expanded="false" aria-controls="kf-d-${esc(f.id)}" aria-label="${esc(expandLabel(f))}"><span class="ui-chevron chev" aria-hidden="true"></span></button>
       </div>`;
     }
     /* ── Composable detail pieces (assembled by factCardHTML) ── */
@@ -290,7 +298,7 @@
       const p = paperMap[f.paperId];
       return `
       <div class="cwrap" data-fid="${esc(f.id)}"><div class="cinner">
-        <article class="fact-card" id="kf-all-${esc(f.id)}" tabindex="0" role="button" aria-expanded="false">
+        <article class="fact-card" id="kf-all-${esc(f.id)}">
           ${sourceBandHTML(p, f)}
           ${leadQuoteHTML(f)}
           ${headHTML(f, p)}
@@ -298,7 +306,7 @@
             ${caveatHTML(f)}
             ${usageHTML(f)}
           </div>
-          <div class="details"><div class="dinner">
+          <div class="details" id="kf-d-${esc(f.id)}"><div class="dinner">
             <div class="fc-detail">
               ${ratingDescHTML(f)}
               ${contextDiscHTML(f)}
@@ -445,7 +453,8 @@
 
     function toggleCard(card) {
       const open = card.classList.toggle('open');
-      card.setAttribute('aria-expanded', String(open));
+      const btn = card.querySelector('.expand-hint');
+      if (btn) btn.setAttribute('aria-expanded', String(open));
       if (open) ensureContext();
     }
     function handleCardEvents(root) {
@@ -463,14 +472,9 @@
           return;
         }
         if (e.target.closest('a, select, input, summary')) return;
+        // A click anywhere else on the card opens it (and a click on the chevron button, which is the keyboard's way in: its Enter and Space arrive here as clicks).
         const card = e.target.closest('.fact-card');
         if (card) toggleCard(card);
-      });
-      root.addEventListener('keydown', e => {
-        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('.fact-card')) {
-          e.preventDefault();
-          toggleCard(e.target);
-        }
       });
     }
 
