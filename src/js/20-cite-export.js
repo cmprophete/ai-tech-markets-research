@@ -234,13 +234,17 @@
           cards.className = 'pol-cat-row-cards';
 
           catPolicies.forEach(p => {
-            const card = document.createElement('div');
+            // A real button, not a div with a click listener: the tile opens a dialog, so a keyboard reader has to be able to tab to it and press Enter or Space, and a screen reader has to hear a button
+            // (the accessibility audit of 2026-12-09 found that none of these tiles could be reached without a mouse). A button holds phrasing content only, so its text is in spans; policy.css gives them the block layout the divs had.
+            const card = document.createElement('button');
+            card.type = 'button';
             card.className = 'pol-cat-card';
             // A policy the team features says so above its title: the Sheet's policy map tab marks it in its `featured` column (data/policy-map.js, see polIsFeatured).
             // The label is text in the tile, ahead of the title, so it is read with it.
             const flag = polIsFeatured(p) ? '<span class="pol-cat-card-flag">Featured</span>' : '';
-            card.innerHTML = `<div class="pol-cat-card-main">${flag}<div class="pol-cat-card-title">${p.title}</div></div><span class="ui-chevron sm right pol-cat-card-arrow" aria-hidden="true"></span>`;
-            card.addEventListener('click', () => openPolModal(p));
+            card.innerHTML = `<span class="pol-cat-card-main">${flag}<span class="pol-cat-card-title">${p.title}</span></span><span class="ui-chevron sm right pol-cat-card-arrow" aria-hidden="true"></span>`;
+            // The tile takes focus first: a click does not focus a button in Safari or in Firefox on a Mac, and the dialog hands focus back to whatever had it when it opened.
+            card.addEventListener('click', () => { card.focus({ preventScroll: true }); openPolModal(p); });
             cards.appendChild(card);
           });
 
