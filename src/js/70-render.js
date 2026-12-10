@@ -241,6 +241,10 @@
   const GOV_VIEWS = ['legislation', 'orders', 'enforcement', 'all'];   // the switch's order (the owner, 2026-11-23: Legislation, Enforcement, Cases, then All; Executive orders went in second, after the bills, on 2026-12-03; Enforcement and Cases became one section on 2026-12-09; the tab opens on Legislation, govLast below)
   let govLast = GOV_DEFAULT;
   const VIEW_TAB_IDS = { cards: 'viewCards', 'fact-bank': 'viewFactBank', agenda: 'viewAgenda', policy: 'viewPolicy', all: 'viewGovernment', legislation: 'viewGovernment', enforcement: 'viewGovernment', orders: 'viewGovernment', about: 'homeTitleLink' };
+  // What each view is called to a screen reader and in the page's title. These must match the tabs' accessible names in src/views/10-header.html (the visible label, plus an aria-label where the tab needs its group to make sense).
+  const VIEW_NAMES = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement and cases', orders: 'Government action: Executive orders', about: 'About' };
+  // The page's title as it was written in src/head.html: the site's name alone, which About (the home page) keeps.
+  const SITE_TITLE = document.title;
 
   function setView(view) {
     activeView = view;
@@ -277,13 +281,12 @@
     const activeTabId = VIEW_TAB_IDS[view] || ('view' + view.charAt(0).toUpperCase() + view.slice(1));
     const panel = document.getElementById('viewPanel');
     if (panel) panel.setAttribute('aria-labelledby', activeTabId);
+    const viewName = VIEW_NAMES[view] || view;
     const ann = document.getElementById('viewAnnounce');
-    if (ann) {
-      // Must match the tabs' accessible names in src/views/10-header.html (the visible label, plus an aria-label
-      // where the tab needs its group to make sense): this is what a screen reader announces on a view change.
-      const names = { cards: 'Papers', 'fact-bank': 'Fact Bank', agenda: 'Policy brief', policy: 'Policy landscape', all: 'Government action: All', legislation: 'Government action: Legislation', enforcement: 'Government action: Enforcement and cases', orders: 'Government action: Executive orders', about: 'About' };
-      ann.textContent = (names[view] || view) + ' view';
-    }
+    if (ann) ann.textContent = viewName + ' view';   // what a screen reader announces on a view change
+    // The tab's title says which view is open (WCAG 2.4.2; the accessibility audit, 2026-12-09 found the same title on every view). About keeps the site's name alone. Inside the WordPress embed the browser tab shows the host
+    // page's own title, so this is for a visit to the page itself, a bookmark and the history list.
+    document.title = view === 'about' ? SITE_TITLE : viewName + ' | ' + SITE_TITLE;
     setHash(currentRoute());
   }
   /* One delegated listener for the whole view nav, keyed on data-view in
@@ -309,6 +312,20 @@
     if (view === 'fact-bank') clearFactBankLink();
     if (view === 'cards') clearPapersLink();
     setView(view);
+  });
+  /* The five view buttons announce themselves as tabs (role="tab" in a tablist, 10-header.html), and a screen-reader user who hears "tab" presses the arrow keys; they did nothing (the accessibility audit, 2026-12-09).
+     Left and Right move the focus along the five (past the last to the first, and back), Home and End go to the ends. Only the focus moves: the view changes on Enter or Space, as a button's click, because opening a view
+     redraws the page and a reader arrowing past three tabs to reach the fourth should not draw three. All five stay in the Tab order (no roving tabindex), so nothing about how the keyboard reached them changes. A key
+     with Alt, Ctrl, Meta or Shift is left to the browser (Alt+Left is Back). */
+  document.addEventListener('keydown', e => {
+    if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !e.target.closest) return;
+    const here = e.target.closest('.header-nav-btn[data-view]');
+    if (!here) return;
+    const tabs = [...document.querySelectorAll('.header-nav-btn[data-view]')], at = tabs.indexOf(here);
+    const to = e.key === 'ArrowRight' ? (at + 1) % tabs.length : e.key === 'ArrowLeft' ? (at + tabs.length - 1) % tabs.length : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    tabs[to].focus();
   });
 
   // ── sources modal ─────────────────────────────────────────────
