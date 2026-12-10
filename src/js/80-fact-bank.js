@@ -201,7 +201,13 @@
        attributed as loudly as a group of them. A card under a source header hides it (the header says the
        same). The title is shown here for the first time: a lone fact used to carry only a small byline. */
     function sourceBandHTML(p, f) {
-      return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
+      return `<div class="fc-source"><div class="fc-source-text"><div class="fc-source-title">${esc(p.title)}</div><div class="fc-source-by">${bylineHTML(p, f)}</div></div>${summaryLinkHTML(p)}</div>`;
+    }
+    /* The View Summary link of a card, of a source band and of a source header. Its name is its visible words and then the paper's title, hidden: a page holds nineteen or more of these, and a screen reader's list of
+       links showed them as the same name nineteen times (the accessibility audit, 2026-12-09; WCAG 2.4.4, since the title sits in a box beside the link, not in a sentence with it). The hidden words come after the visible
+       ones, so the name still begins with what is printed on the button (2.5.3). */
+    function summaryLinkHTML(p) {
+      return `<a class="act-btn" href="#entry/${esc(p.id)}">View Summary →<span class="sr-only"> of ${esc(p.title)}</span></a>`;
     }
     /* What the expand button says to a screen reader: its purpose, then the start of the fact, so the fifty on a page can be told apart when a reader tabs from one to the next. */
     function expandLabel(f) {
@@ -282,7 +288,7 @@
     }
     function actionsHTML(f, p) {
       return `<div class="fc-actions">
-          <a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a>
+          ${summaryLinkHTML(p)}
           <button class="act-btn" data-copy="${esc(f.id)}">Copy fact + citation</button>
         </div>`;
     }
@@ -371,7 +377,7 @@
         h = headerByPaper[pid] = document.createElement('div');
         h.className = 'g-head';
         h.innerHTML = `<div class="g-main"><h3 class="g-title">${esc(p.title)}</h3><div class="g-meta">${bylineHTML(p, factsByPaper[pid][0])}</div></div>
-          <div class="g-right"><span class="g-count"></span><a class="act-btn" href="#entry/${esc(p.id)}">View Summary →</a></div>`;
+          <div class="g-right"><span class="g-count"></span>${summaryLinkHTML(p)}</div>`;
       }
       const total = factsByPaper[pid].length;
       h.querySelector('.g-count').textContent = visible === total ? `${visible} facts` : `${visible} of ${total} facts`;
@@ -464,11 +470,9 @@
           const f = liveFacts.find(x => x.id === cp.dataset.copy);
           const p = paperMap[f.paperId];
           const text = `"${f.fact}"\n\nSource: ${apaPlain(p)} ${p.sourceUrl}`;
-          navigator.clipboard.writeText(text).then(() => {
-            cp.textContent = 'Copied';
-            cp.classList.add('copied');
-            setTimeout(() => { cp.textContent = 'Copy fact + citation'; cp.classList.remove('copied'); }, 1600);
-          });
+          // Through the shared copyText (20-cite-export.js), as every other Copy button goes: it flashes the same word, says "Copied" or that it could not copy to a screen reader, and falls back to a hidden
+          // textarea where the clipboard API is refused (a page in an iframe without clipboard-write, as the WordPress embed may be). This one called the API directly, so a refusal did nothing at all.
+          copyText(text, cp, 'Copied');
           return;
         }
         if (e.target.closest('a, select, input, summary')) return;
