@@ -67,6 +67,8 @@
   const legPlaceIn = (place, scope) => !scope || (scope === LEG_STATES ? !!place && place !== LEG_FED : place === scope);
   const legInScope = (b, scope) => legPlaceIn(legLevel(b) === 'federal' ? LEG_FED : b.state, scope);
   const legJur = b => legLevel(b) === 'federal' ? 'Federal' : legName(b.state);
+  // A bill as a screen reader's list of links has to name it: its state and number ("California AB 1018"), a federal bill by its number alone.
+  const legBillName = b => ((legLevel(b) === 'federal' ? '' : legJur(b) + ' ') + (b.bill || '')).trim();
   const legCell = v => (v === undefined || v === null || v === '') ? LEG_DASH : escapeHTML(v);
   const legSafeUrl = u => /^https?:\/\//i.test(String(u || '')) ? String(u) : '';
   const legJoin = list => list.length > 2 ? list.slice(0, -1).join(', ') + ' and ' + list[list.length - 1] : list.join(' and ');
@@ -579,7 +581,9 @@
       { head: 'Status', sort: 'status', cls: shown.some(b => b.status || LEG_PASSED_STAGES[b.stage]) ? 'leg-col-status' : '', cell: legStatusCell },
       { head: 'Last action', sort: 'last', cls: 'leg-col-last', show: bills.some(b => b.lastAction), cell: b => { const la = b.lastAction; return la ? ([la.date ? legDateLong(la.date) : '', la.text || ''].filter(Boolean).map(escapeHTML).join(': ') || LEG_DASH) : LEG_DASH; } },
       { head: 'Summary', cls: 'leg-col-summary', show: bills.some(b => b.summary), cell: b => legCell(b.summary) },
-      { head: 'Source', cell: b => { const src = b.source, url = src ? legSafeUrl(src.url) : ''; return src ? (url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(src.label || url)}</a>` : legCell(src.label)) : LEG_DASH; } },
+      // The source link's visible words are the site's name ("Congress.gov", "Legislature"), the same on every row, so a screen reader's list of links showed ten of one name a page. The bill it is for follows them, hidden
+      // (the name still begins with the visible words, WCAG 2.5.3; the accessibility audit, 2026-12-09).
+      { head: 'Source', cell: b => { const src = b.source, url = src ? legSafeUrl(src.url) : '', which = legBillName(b); return src ? (url ? `<a href="${escapeHTML(url)}" target="_blank" rel="noopener">${escapeHTML(src.label || url)}${which ? `<span class="sr-only"> for ${escapeHTML(which)}</span>` : ''}</a>` : legCell(src.label)) : LEG_DASH; } },
     ].filter(c => c.show !== false);
     const billRows = shown.map(b => `<tr data-state="${legLevel(b) === 'federal' ? LEG_FED : escapeHTML(b.state)}">${cols.map(c => `<td${c.cls ? ` class="${c.cls}"` : ''}>${c.cell(b)}</td>`).join('')}</tr>`);
     document.getElementById('legBillsTable').innerHTML = legTable(cols.map(c => c.sort ? legSortHead(c.sort) : c.head), billRows, legEmpty(pinned, waiting));
