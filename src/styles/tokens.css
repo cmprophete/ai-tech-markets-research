@@ -120,8 +120,11 @@
     --surface:  var(--light-beige);
     --surface2: var(--beige);
     --border:   var(--divider);
+    /* The edge of a search box or a dropdown, and only of those. --divider is right for the hairlines of cards, tables and rules, which are decoration, but a control's edge has to be seen: WCAG 1.4.11 asks 3:1
+       and --divider is 1.43:1 on the page. This is 3.16:1 on the page and 3.49:1 on the field's fill (the owner chose it from a sketch of three, 2026-12-09, after the accessibility audit). */
+    --field-border: #8386a3;
     --text:     #3c4164;     /* Text Black */
-    --muted:    #6d7091;     /* warmed grey to sit in the family */
+    --muted:    #656887;     /* warmed grey to sit in the family. It was #6d7091, which was 4.08:1 on the About note and the table header strips and failed 4.5:1 on six of the eight backgrounds it sits on; this is 4.60:1 or better on all eight (the owner chose it from a sketch of three, 2026-12-09) */
     /* App emphasis/focus color. Set to Warm Navy (not the C3 Soft Green)
        for readability: navy has far stronger contrast on the light
        background, and it keeps green within ESP's ~15% accent budget.
