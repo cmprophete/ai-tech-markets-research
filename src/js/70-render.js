@@ -291,6 +291,14 @@
      had to be edited in lockstep with the markup; now adding a view button is
      a data-view attribute and a VIEWS row in 40-router.js. */
   document.addEventListener('click', e => {
+    // The skip link moves focus to <main> and leaves the address alone. Left to the browser it would write #mainContent into the address bar, and a reload of that, or a copy of it, opens About
+    // (the router sends an address it does not know there). Found by the accessibility audit, 2026-12-09.
+    if (e.target.closest('.skip-link')) {
+      e.preventDefault();
+      const main = document.getElementById('mainContent');
+      if (main) main.focus();
+      return;
+    }
     // The switch under the masthead of Government action: its four buttons are views of their own.
     const sec = e.target.closest('#govSwitch [data-gov]');
     if (sec) { setView(sec.dataset.gov); return; }
