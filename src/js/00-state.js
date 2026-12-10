@@ -68,6 +68,21 @@
 
   // ── utils ────────────────────────────────────────────────────
   const escapeHTML = v => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  /* A word to a screen reader that moves nobody and changes nothing on the screen: "Copied to the clipboard." after a Copy button (WCAG 4.1.3, found by the accessibility audit, 2026-12-09: the button's own label
+     flashed "Copied", but a change to the label of the button that has the focus is not reliably read out). It goes to a polite status line. Which one: the open dialog's own, if a dialog is open (every dialog is
+     aria-modal, which hides the rest of the page from a screen reader, so the page's line would be silent inside it), else the page's (#statusAnnounce, in the header). The line is emptied first and filled a moment later,
+     because a status line whose text has not changed is not read again (a second Copy a few seconds after the first would be silent), and it is emptied again after a while, so the words are not left lying in the page
+     for a reader who walks through it. */
+  let announceFill = 0, announceWipe = 0, announceLine = null;
+  function announce(message) {
+    const line = document.querySelector('.modal-backdrop.open .status-line') || document.getElementById('statusAnnounce');
+    if (!line) return;
+    clearTimeout(announceFill); clearTimeout(announceWipe);
+    if (announceLine && announceLine !== line) announceLine.textContent = '';
+    announceLine = line;
+    line.textContent = '';
+    announceFill = setTimeout(() => { line.textContent = message; announceWipe = setTimeout(() => { line.textContent = ''; }, 5000); }, 60);
+  }
   /* The stacked bar of Papers and the Fact Bank (the toolbar, the chips and the search bar: the same three blocks as the Government action tab's, each sticky under the one before; the owner, 2026-11-18): their live
      heights, for what has to clear them. --bar-toolbar-h on the area is where the chips stick, --bar-chips-h where the search bar sticks (under both), and --bar-h, the three together, is what a jump to the list
      (scroll-margin-top in filterbar.css) and the Fact Bank's pinned source headers must clear. A block that is not sticky (a phone, a short window) counts as nothing. Read exactly, as legSyncBarHeight does: a rect is
@@ -242,7 +257,15 @@
     const a = row.querySelector('.src-facts');
     const n = factCounts && factCounts[+row.dataset.entryId];
     a.hidden = !n;
-    if (n) a.textContent = n + (n === 1 ? ' Fact' : ' Facts') + ' →';
+    if (n) {
+      a.textContent = n + (n === 1 ? ' Fact' : ' Facts') + ' →';
+      // Whose facts, said after the visible words (so the name still begins with them, WCAG 2.5.3): thirty-odd identical "3 Facts →" on a page are not a list of links a screen-reader user can choose from. The link
+      // sits beside the title's button, not in the same sentence, so its context was not enough on its own (2.4.4). Written again on every paint, since textContent above replaced the last one.
+      const title = row.querySelector('.src-title'), whose = document.createElement('span');
+      whose.className = 'sr-only';
+      whose.textContent = ' from ' + (title ? title.textContent.trim() : 'this paper');
+      a.appendChild(whose);
+    }
   }
   function loadFactCounts() {
     if (factCountsAsked || !factBankEnabled) return;
@@ -260,16 +283,17 @@
     row.className = 'src-row';
     row.dataset.entryId = entry.id;
     if (entry.summary) row.dataset.summary = entry.summary.reviewed ? 'reviewed' : 'draft';
-    // The facts link sits beside the toggle, not inside it: a link cannot live in a button.
+    // The facts link sits beside the toggle, not inside it: a link cannot live in a button. The toggle is the row's heading (an h3 around the button, as the Brief's ideas are), so a screen-reader user can move from paper to
+    // paper by heading, as the Fact Bank's source headers allow (found by the accessibility audit, 2026-12-09); the heading is only the button's frame and adds nothing to the look (.src-h, cards.css).
     row.innerHTML = `
       <div class="src-head">
-        <button class="src-toggle" type="button" aria-expanded="false" aria-controls="srcBody-${entry.id}">
+        <h3 class="src-h"><button class="src-toggle" type="button" aria-expanded="false" aria-controls="srcBody-${entry.id}">
           <span class="ui-chevron sm right" aria-hidden="true"></span>
           <span class="src-main">
             <span class="src-title">${entry.title}</span>
             <span class="src-meta">${sourceByline(entry)} · ${when}</span>
           </span>
-        </button>
+        </button></h3>
         <a class="src-facts" href="#fact-bank/${entry.id}" hidden></a>
       </div>
       <div class="src-body" id="srcBody-${entry.id}" hidden></div>`;
