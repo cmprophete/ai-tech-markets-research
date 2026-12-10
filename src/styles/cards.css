@@ -79,6 +79,9 @@
   }
   .src-row.open .src-head { border-radius: calc(var(--r-card) - 1px) calc(var(--r-card) - 1px) 0 0; border-bottom: 1px solid var(--divider); }
   .src-row:not(.open):hover .src-head { background: color-mix(in srgb, var(--navy) 11%, var(--light-beige)); }
+  /* The row's heading: an h3 around the toggle button (00-state.js, buildSourceRow). It is only the button's frame, so it takes the button's place in the header's row with no margin of its own and the page's type
+     in place of a heading's (the title inside is still .src-title); the row looks as it did before the heading was added. */
+  .src-h { flex: 1; min-width: 0; margin: 0; display: flex; font: inherit; }
   .src-toggle {
     flex: 1; min-width: 0; display: flex; align-items: flex-start; gap: 12px;
     padding: 11px 8px 10px 14px; background: none; border: 0; cursor: pointer;
