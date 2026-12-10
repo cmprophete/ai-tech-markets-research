@@ -10,6 +10,8 @@
       <button class="pol-modal-close" id="polModalClose" aria-label="Close">✕</button>
     </div>
     <div class="pol-modal-body" id="polModalBody"></div>
+    <!-- This dialog's own status line (announce() in src/js/00-state.js picks it while the dialog is open: the page's line is outside an aria-modal dialog, which a screen reader hides). -->
+    <div class="sr-only status-line" id="polModalStatus" role="status" aria-live="polite" aria-atomic="true"></div>
   </div>
 </div>
 
