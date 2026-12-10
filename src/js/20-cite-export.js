@@ -1,21 +1,29 @@
   /* ── R1/R2: export, citation & deep-link helpers ─────────────── */
 
-  // Copy text to the clipboard with a brief "Copied ✓" flash on the trigger button.
-  function copyText(text, btn) {
+  // Copy text to the clipboard with a brief "Copied ✓" flash on the trigger button (`flash` is another word for it: the Fact Bank's says "Copied"). The flash alone does not reach a screen reader (a change to the
+  // label of the button that has the focus is not reliably read out), so the result is also said through announce() (00-state.js), and a copy that could not be made says so: it used to do nothing at all (the
+  // accessibility audit, 2026-12-09; WCAG 4.1.3).
+  function copyText(text, btn, flash) {
     const done = () => {
+      announce('Copied to the clipboard.');
       if (!btn) return;
       if (!btn.dataset.origLabel) btn.dataset.origLabel = btn.textContent;
-      btn.textContent = 'Copied ✓';
+      btn.textContent = flash || 'Copied ✓';
       btn.classList.add('copied');
       setTimeout(() => { btn.textContent = btn.dataset.origLabel; btn.classList.remove('copied'); }, 1600);
     };
+    const failed = () => announce('Could not copy to the clipboard.');
     const fallback = () => {
+      const was = document.activeElement;
       const ta = document.createElement('textarea');
       ta.value = text; ta.setAttribute('readonly', '');
       ta.style.position = 'fixed'; ta.style.opacity = '0';
       document.body.appendChild(ta); ta.select();
-      try { document.execCommand('copy'); done(); } catch (e) { /* clipboard unavailable */ }
+      // execCommand says no by returning false, and an engine without it throws: either way nothing was copied.
+      try { if (document.execCommand('copy') === false) failed(); else done(); } catch (e) { failed(); }
       ta.remove();
+      // select() can have put the keyboard on the textarea, which is gone now; hand it back to what had it (the button), or a keyboard reader who pressed Copy is dropped at the top of the page.
+      if (was && was !== document.activeElement && typeof was.focus === 'function') was.focus({ preventScroll: true });
     };
     if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback);
     else fallback();
@@ -224,8 +232,9 @@
 
           const head = document.createElement('div');
           head.className = 'pol-cat-row-head';
+          // The area's name is a heading (an h3 under the tab's h2), so a screen-reader user can move from area to area by heading; it was a plain div (the accessibility audit, 2026-12-09). policy.css keeps its look.
           head.innerHTML = `
-            <div class="pol-cat-row-title">${mcLabel}</div>
+            <h3 class="pol-cat-row-title">${mcLabel}</h3>
             <div class="pol-cat-row-desc">${MERGED_CAT_DESCS[mcId] || ''}</div>
             <div class="pol-cat-row-count">${catPolicies.length} polic${catPolicies.length===1?'y':'ies'}</div>`;
           row.appendChild(head);
